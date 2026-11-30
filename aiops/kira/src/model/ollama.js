@@ -79,6 +79,10 @@ export function createOllamaClient() {
             messages: toOllamaMessages(system, messages),
             tools: tools.map(toOllamaTool),
             stream: false,
+            // Keep the model loaded between investigations. Ollama unloads it
+            // after 5 idle minutes by default, and the reload (~5 GB) then
+            // lands on the next investigation.
+            keep_alive: config.ollamaKeepAlive,
             options: {
               // Ollama's default context is far smaller than this model
               // supports. Left at the default, the system prompt plus three

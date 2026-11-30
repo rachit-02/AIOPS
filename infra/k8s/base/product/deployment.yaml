@@ -43,7 +43,7 @@ spec:
             periodSeconds: 5
             failureThreshold: 2
           resources:
-            requests: { cpu: 25m, memory: 64Mi }
+            requests: { cpu: 25m, memory: 96Mi }  # measured peak 33-70 MiB over 6 h (Prometheus)
             limits: { cpu: 300m, memory: 256Mi }
           securityContext:
             runAsNonRoot: true

@@ -32,6 +32,8 @@ export const config = {
   // A 7B model on CPU is slow and a cold start reloads ~5GB from disk; the
   // first call can take a minute before any tokens appear.
   ollamaTimeoutMs: Number(process.env.OLLAMA_TIMEOUT_MS) || 300000,
+  // How long Ollama keeps the model in memory after a request (Ollama's default is 5m).
+  ollamaKeepAlive: process.env.OLLAMA_KEEP_ALIVE || '6h',
 
   anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5',
 

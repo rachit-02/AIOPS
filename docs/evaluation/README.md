@@ -199,6 +199,28 @@ extra model round (consistency re-check / retry), not measured separately.
 - Same model (`qwen2.5:7b`, local), same machine; the seeded faults are known
   to the author.
 
+## Sanity check after the Arbor+ merge (2026-12-01)
+
+Not an evaluation (1–2 runs per fault) — a check that the storefront changes
+did not make Kira worse before tagging `endsem-final-v3`.
+
+- [`kira-eval-v3-sanity-2026-11-30-2124.md`](kira-eval-v3-sanity-2026-11-30-2124.md)
+  (`--detect`, 1 run): automatic detection + diagnosis **3/3 correct** (F1 181 s,
+  F5 144 s, F6 124 s to detect). The manual question: F1 correct, **F5 and F6
+  3/4** — right category, but the origin not named in a "Root cause" section.
+- Why: in `--detect` mode the manual question is asked only AFTER the incident
+  was detected and diagnosed (~3–4 min after arming), so the 5-minute window
+  holds the whole outage (F5: 113 gateway errors, 50 readiness failures)
+  instead of its first minute (v2: 7 and 2). Kira's code is unchanged since v2
+  (only dashboard labels and the separate "Draft a fix" module) and her inputs
+  were the same tools at the same size.
+- Confirmed under v2's conditions (no `--detect`):
+  [`kira-eval-v3-sanity-nodetect-2026-11-30-2156.md`](kira-eval-v3-sanity-nodetect-2026-11-30-2156.md)
+  — **F5 2/2, F6 2/2 correct**.
+- Consequence for a v3 eval: compare v3 with v2 **without** `--detect` (same
+  timing); run `--detect` separately and report it as its own table, because a
+  later question over a longer outage is a harder input for a 7B model.
+
 ## Known limits of the method
 
 - Pattern-based scoring can be fooled by an answer that names the right

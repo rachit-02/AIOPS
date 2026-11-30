@@ -40,6 +40,7 @@ armed, opens the browser tabs in demo order and prints a green/red checklist.
 | `scripts\preflight.ps1` | Read-only green/red health check — run any time |
 | `scripts\stop-demo.ps1` | Stops traffic, Kira and the dashboard (leaves the cluster running) |
 | `scripts\restock.ps1` | Every product back to 50 in stock |
+| `scripts\db-migrate.ps1` | Brings the database schema up to date (idempotent; start-demo runs it; `-Check` only reports) |
 
 | Surface | URL |
 |---|---|
@@ -49,6 +50,27 @@ armed, opens the browser tabs in demo order and prints a green/red checklist.
 | ArgoCD | http://localhost:8091 |
 
 The demo script is in [DEMO.md](DEMO.md).
+
+## Arbor — the storefront
+
+The customer-facing service the whole system exists to keep healthy.
+
+| Area | What it does | Where |
+|---|---|---|
+| Browse | Server-side search, category, price range, in-stock and rating filters, sort; debounced, stale replies ignored | product service, one parameterised query |
+| Product page | Gallery + zoom, live stock ("Only 3 left"), delivery estimate, "customers also bought" (real order co-occurrence in SQL, bestseller fallback — no LLM) | product + orders |
+| Reviews | Verified buyers only (checked against their orders), one per buyer, editable; live average blended with the catalogue rating | order (write) + orders (read) |
+| Wishlist | Stored by the user service, follows the account | user |
+| Checkout | Unchanged: WELCOME10, USD/INR (charged currency stored), 402 decline, 409 stock, idempotency key, the seeded F1 bug | order |
+| Order history | Read-only service; **simulated** fulfilment timeline Placed → Paid → Packed → Shipped → Delivered | orders + a worker in order |
+| Status badge | Green / amber / red from live readiness + observed 5xx at the gateway; features only, no internals | gateway `/api/status` |
+| Failure states | Skeletons, retry buttons, and plain words — e.g. *"We can't load your orders right now — our team has been alerted."* | frontend |
+| Admin | Sign in as staff: 14-day sales chart, restock, order status, refunds (restore stock). Role in the signed JWT, enforced by the gateway; the admin code is only downloaded by admins | gateway + product/order/orders |
+| Images | Original SVG illustrations for all 24 products + hero/category art; a local pipeline turns real photos into WebP/JPEG srcsets with blurred placeholders when they are added ([shot list](docs/images/shot-list.md), [credits](docs/images/CREDITS.md)) | `scripts/images`, `scripts/generate-product-art.mjs` |
+| Speed | Brotli/gzip precompressed, content-hashed immutable caching, no web fonts, no layout shift | frontend `src/static.js` |
+
+Demo admin (local only, see [docs/security.md](docs/security.md)):
+`admin@arbor.local` / `arbor-admin-dev`.
 
 ## The AIOps loop: detect → diagnose → correlate → (human) roll back
 
@@ -68,7 +90,10 @@ flowchart LR
 ```
 
 Kira only diagnoses. Every change to the cluster — causing a fault, rolling one
-back — is a Git commit that a person triggered.
+back — is a Git commit that a person triggered. For a **code-bug** incident the
+card also offers **Draft a fix for review**: Kira reads the stack trace's
+function, the model rewrites only that function, and Kira shows the diff (and
+whether `git apply --check` passes). It is never applied, committed or pushed.
 
 - Fault catalogue F1–F6 (code bug, latency, crash loop, OOM, bad config, bad
   deploy): [infra/k8s/faults/README.md](infra/k8s/faults/README.md)
@@ -85,9 +110,13 @@ checks (origin, category, evidence, blast radius).
 |---|---|---|
 | v1 (qwen2.5:7b), as scored at the time | 19/35 (54%) | [kira-eval-2026-11-27-2054.md](docs/evaluation/kira-eval-2026-11-27-2054.md) |
 | v1, re-scored after a scorer fix (same answers) | **26/35 (74%)** | [kira-eval-2026-11-27-2054-rescored.md](docs/evaluation/kira-eval-2026-11-27-2054-rescored.md) |
-| v2 (baseline latency, category consistency, model retry) | not yet completed — see DEMO.md | — |
+| v2 (baseline latency, category consistency, evidence-based blast radius, model retry) | **33/35 (94%)** | [kira-eval-v2-2026-11-30-1714.md](docs/evaluation/kira-eval-v2-2026-11-30-1714.md) |
 
-The scorer fix and what changed are documented in
+95% Wilson intervals: v1 58–86%, v2 81–98% — they overlap, so the gain is
+consistent with the fixes but not statistically conclusive at n = 5 per
+scenario; the fixes were also designed after seeing v1's failures. Full
+caveats: [docs/evaluation/README.md](docs/evaluation/README.md#v1-vs-v2-2026-11-30).
+The scorer fix is documented in
 [docs/evaluation/README.md](docs/evaluation/README.md#scorer-fix-2026-11-28).
 
 ---

@@ -19,12 +19,12 @@
  */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdirSync, appendFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, appendFileSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { scoreAnswer, EXPECTATIONS } from './score.js';
-import { COLUMNS, csvLine, buildSummary } from './report.js';
+import { COLUMNS, csvLine, buildSummary, parseCsv } from './report.js';
 import { rescore } from './rescore.js';
 
 const exec = promisify(execFile);
@@ -42,6 +42,7 @@ if (flag('help')) {
   console.log('usage: node scripts/eval-kira [--faults HEALTHY,F1,...,F6] [--runs 1..10] [--window 5m]\n' +
     '       [--kira http://localhost:7777] [--prom http://localhost:9091] [--loki http://localhost:3100]\n' +
     '       [--frontend http://localhost:8090] [--visible-timeout 360] [--recover-timeout 900]\n' +
+    '       [--label v2] [--compare docs/evaluation/<earlier>.csv] [--compare-label v1]\n' +
     '       node scripts/eval-kira --rescore docs/evaluation/kira-eval-<date>.csv [--traces aiops/kira/traces]');
   process.exit(0);
 }
@@ -78,6 +79,19 @@ const QUESTION = `Users report problems with the shop. Investigate the ${NS} nam
 
 for (const s of SCENARIOS) if (!EXPECTATIONS[s]) die(`unknown scenario "${s}" (use ${ALL.join(', ')})`);
 if (!Number.isInteger(RUNS) || RUNS < 1 || RUNS > 10) die('--runs must be an integer 1..10');
+
+// --label v2      -> output kira-eval-v2-<date>.csv/.md
+// --compare <csv> -> the summary shows that earlier run side by side, per scenario
+const LABEL = opt('label', '');
+if (LABEL && !/^[A-Za-z0-9_-]{1,20}$/.test(LABEL)) die('--label must be 1-20 letters, digits, - or _');
+const COMPARE_PATH = opt('compare', null);
+const COMPARE_LABEL = opt('compare-label', 'v1');
+let COMPARE = null;
+if (COMPARE_PATH) {
+  const p = /^[A-Za-z]:|^\//.test(COMPARE_PATH) ? COMPARE_PATH : join(process.cwd(), COMPARE_PATH);
+  if (!existsSync(p)) die(`--compare: no such CSV ${p}`);
+  COMPARE = { rows: parseCsv(readFileSync(p, 'utf8')), name: p.split(/[\\/]/).pop() };
+}
 
 function die(msg) {
   console.error(`eval-kira: ${msg}`);
@@ -170,9 +184,18 @@ async function recovered() {
   const err = await prom(`sum by (job) (increase(http_requests_total{namespace="${NS}",status=~"5.."}[${WINDOW}]))`);
   const errJobs = err.filter((r) => r.value >= 0.5);
   if (errJobs.length) return { ok: false, detail: `5xx still in the ${WINDOW} window: ${errJobs.map((r) => `${r.labels.job} ${r.value.toFixed(1)}`).join(', ')}` };
-  const lat = await prom(`histogram_quantile(0.5, sum by (le,job) (rate(http_request_duration_seconds_bucket{namespace="${NS}"}[${WINDOW}])))`);
-  const slow = lat.filter((r) => Number.isFinite(r.value) && r.value >= 0.8);
-  if (slow.length) return { ok: false, detail: `still slow in the ${WINDOW} window: ${slow.map((r) => r.labels.job).join(', ')}` };
+  // Slow at p50 OR p95 (v1 checked p50 only: an earlier latency fault's p95
+  // tail stayed in the next scenario's window).
+  for (const [q, limit] of [['0.5', 0.8], ['0.95', 2]]) {
+    const lat = await prom(`histogram_quantile(${q}, sum by (le,job) (rate(http_request_duration_seconds_bucket{namespace="${NS}"}[${WINDOW}])))`);
+    const slow = lat.filter((r) => Number.isFinite(r.value) && r.value >= limit);
+    if (slow.length) return { ok: false, detail: `still slow (p${Number(q) * 100}) in the ${WINDOW} window: ${slow.map((r) => r.labels.job).join(', ')}` };
+  }
+  // No error-level log lines in the window (v1 did not check: a previous
+  // scenario's crash-loop lines were still inside the next one's window, and
+  // gave an unrelated service "evidence").
+  const errLines = await lokiCount(`{kubernetes_namespace_name="${NS}", level="error"}`, windowSeconds(WINDOW));
+  if (errLines > 0) return { ok: false, detail: `error-level log lines still in the ${WINDOW} window: ${errLines}` };
   return { ok: true, detail: 'recovered' };
 }
 
@@ -321,8 +344,9 @@ async function preflight() {
 // ---- output ----------------------------------------------------------------------------
 const stamp = new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '');
 const OUT_DIR = join(REPO, 'docs', 'evaluation');
-const CSV = join(OUT_DIR, `kira-eval-${stamp}.csv`);
-const MD = join(OUT_DIR, `kira-eval-${stamp}.md`);
+const BASE_NAME = LABEL ? `kira-eval-${LABEL}-${stamp}` : `kira-eval-${stamp}`;
+const CSV = join(OUT_DIR, `${BASE_NAME}.csv`);
+const MD = join(OUT_DIR, `${BASE_NAME}.md`);
 const rows = [];
 function record(row) {
   rows.push(row);
@@ -332,7 +356,8 @@ function record(row) {
 function writeSummary(m) {
   writeFileSync(MD, buildSummary(rows, {
     scenarios: SCENARIOS, runs: RUNS, window: WINDOW, model: m.model, commit: m.commit, date: m.date,
-    csvName: CSV.split(/[\\/]/).pop(),
+    csvName: CSV.split(/[\\/]/).pop(), label: LABEL,
+    compare: COMPARE ? { rows: COMPARE.rows, name: COMPARE.name, label: COMPARE_LABEL } : null,
   }));
 }
 

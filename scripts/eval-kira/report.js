@@ -88,15 +88,54 @@ export function summaryTable(rows, scenarios) {
   return lines;
 }
 
+/**
+ * Side-by-side per-scenario comparison of an earlier run (`base`) and this one.
+ * Scenarios missing from either side show "—"; Δ is in percentage points.
+ */
+export function comparisonTable(baseRows, rows, scenarios, { baseLabel = 'v1', label = 'v2' } = {}) {
+  const all = [...new Set([...scenarios, ...baseRows.map((r) => r.scenario)])].filter((s) => scenarios.includes(s));
+  const b = Object.fromEntries(aggregate(baseRows, all).map((a) => [a.scenario, a]));
+  const n = Object.fromEntries(aggregate(rows, all).map((a) => [a.scenario, a]));
+  const acc = (a) => (a && a.runs ? `${a.correct}/${a.runs} (${a.accuracy}%)` : '—');
+  const t = (a) => (a && a.meanTime !== null ? `${a.meanTime.toFixed(0)} s` : '—');
+  const delta = (x, y) => (x?.runs && y?.runs ? `${y.accuracy - x.accuracy >= 0 ? '+' : ''}${y.accuracy - x.accuracy} pp` : '—');
+  const lines = [
+    `| Scenario | ${baseLabel} correct | ${label} correct | Δ accuracy | ${baseLabel} mean time | ${label} mean time |`,
+    '|---|---|---|---|---|---|',
+  ];
+  for (const s of all) lines.push(`| ${s} | ${acc(b[s])} | ${acc(n[s])} | ${delta(b[s], n[s])} | ${t(b[s])} | ${t(n[s])} |`);
+  const tot = (agg) => {
+    const runs = Object.values(agg).reduce((k, a) => k + a.runs, 0);
+    const correct = Object.values(agg).reduce((k, a) => k + a.correct, 0);
+    return { runs, correct, accuracy: runs ? Math.round((100 * correct) / runs) : 0 };
+  };
+  const tb = tot(b);
+  const tn = tot(n);
+  lines.push(`| **Overall** | **${acc(tb)}** | **${acc(tn)}** | **${delta(tb, tn)}** | | |`);
+  return lines;
+}
+
 /** Full markdown summary for a live run. */
-export function buildSummary(rows, { scenarios, runs, window, model, commit, date, csvName }) {
+export function buildSummary(rows, { scenarios, runs, window, model, commit, date, csvName, label = '', compare = null }) {
   return [
-    `# Kira evaluation — ${date}`,
+    `# Kira evaluation${label ? ` ${label}` : ''} — ${date}`,
     '',
     `- Model: \`${model || 'unknown'}\` · commit \`${commit}\` · ${runs} run(s) per scenario · question window: last ${window}`,
     '- Scoring: a run is **correct** only if all four checks pass (origin, category, evidence, blast radius) — see [README](README.md).',
     `- Raw results: \`${csvName}\``,
     '',
+    ...(compare
+      ? [
+        `## ${compare.label} vs ${label || 'this run'}`,
+        '',
+        `${compare.label}: \`${compare.name}\` (same scorer). Same scenarios, same question, same 4 checks.`,
+        '',
+        ...comparisonTable(compare.rows, rows, scenarios, { baseLabel: compare.label, label: label || 'this run' }),
+        '',
+        `## ${label || 'This run'} in detail`,
+        '',
+      ]
+      : []),
     ...summaryTable(rows, scenarios),
     '',
     `Started ${date}, finished ${new Date().toISOString()}. Failures are results: every run is in the CSV, including the answer excerpt and the reasons a check failed.`,

@@ -1,0 +1,17 @@
+# gitleaks configuration for CI (.github/workflows/ci.yml, job `security`).
+# Keeps gitleaks' default rules and allowlists ONLY files that hold documented
+# development-only placeholder values (see docs/security.md, "Accepted risks").
+# A real credential added anywhere else - or a real one added to these files -
+# is still the reviewer's responsibility; the allowlist is deliberately short.
+title = "AIOps gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented local-development placeholders (postgres_dev_pw, *_dev_pw, local-dev-secret-change-me)"
+paths = [
+  '''infra/k8s/base/secrets\.yaml''',
+  '''db/init/01-schemas\.sql''',
+  '''docker-compose\.yml''',
+]

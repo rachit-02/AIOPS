@@ -187,12 +187,54 @@ jobs:
         run: docker compose down -v
 
   # ---------------------------------------------------------------------------
+  # Secret scanning + dependency audit. Runs on pushes AND pull requests.
+  #   - gitleaks scans the commits in this push/PR and FAILS on a leaked
+  #     credential (blocking: `build` needs this job).
+  #   - npm audit is a SUMMARY only (written to the job summary, never fails):
+  #     the images themselves are gated by Trivy in `build`.
+  # Known, accepted dev-only values are listed in .gitleaks.toml.
+  # ---------------------------------------------------------------------------
+  security:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # gitleaks needs the commit range
+
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: npm audit summary (production deps, non-blocking)
+        run: |
+          echo "## npm audit (production dependencies)" >> "$GITHUB_STEP_SUMMARY"
+          echo "| package | critical | high | moderate | low |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          for d in services/*/; do
+            [ -f "$d/package-lock.json" ] || continue
+            npm audit --omit=dev --json --prefix "$d" > audit.json 2>/dev/null || true
+            node -e '
+              const t = require("fs").readFileSync("audit.json", "utf8");
+              const a = t ? JSON.parse(t) : {};
+              const v = (a.metadata && a.metadata.vulnerabilities) || {};
+              console.log(`| ${process.argv[1]} | ${v.critical||0} | ${v.high||0} | ${v.moderate||0} | ${v.low||0} |`);
+            ' "$d" >> "$GITHUB_STEP_SUMMARY" || echo "| $d | ? | ? | ? | ? |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  # ---------------------------------------------------------------------------
   # Build all 7 images in parallel and push to GHCR.
   # ---------------------------------------------------------------------------
   build:
     # Only on push to main. PRs get check/ but never touch the registry.
     if: github.event_name == 'push'
-    needs: [prepare, check, e2e]
+    needs: [prepare, check, e2e, security]
     runs-on: ubuntu-latest
     permissions:
       # The ONLY extra permission needed to publish images. GITHUB_TOKEN is
@@ -240,6 +282,49 @@ jobs:
           # it only re-runs when a lockfile changes.
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      # ---- Supply-chain checks on the image just pushed ------------------------
+      # A failure here fails `build`, so the `gitops` job (needs: build) never
+      # writes the tag: a vulnerable image can sit in GHCR but is never deployed.
+      # Trivy's vulnerability DB is downloaded by the runner, on GitHub's side.
+      - name: Trivy - fail on a fixable CRITICAL vulnerability
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE_NAMESPACE }}/${{ env.IMAGE_PREFIX }}-${{ matrix.service }}:${{ needs.prepare.outputs.sha_short }}
+          severity: CRITICAL
+          ignore-unfixed: true      # only what we could actually fix by upgrading
+          exit-code: '1'
+          format: table
+
+      - name: Trivy - HIGH report (does not fail the build)
+        if: always()
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE_NAMESPACE }}/${{ env.IMAGE_PREFIX }}-${{ matrix.service }}:${{ needs.prepare.outputs.sha_short }}
+          severity: HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+          format: table
+          output: trivy-high-${{ matrix.service }}.txt
+
+      - name: SBOM (CycloneDX)
+        if: always()
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE_NAMESPACE }}/${{ env.IMAGE_PREFIX }}-${{ matrix.service }}:${{ needs.prepare.outputs.sha_short }}
+          format: cyclonedx
+          output: sbom-${{ matrix.service }}.cdx.json
+
+      - name: Upload SBOM and HIGH report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-${{ matrix.service }}
+          path: |
+            sbom-${{ matrix.service }}.cdx.json
+            trivy-high-${{ matrix.service }}.txt
+          if-no-files-found: ignore
+          retention-days: 30
 
   # ---------------------------------------------------------------------------
   # THE GITOPS HANDOFF - the crux of the architecture.

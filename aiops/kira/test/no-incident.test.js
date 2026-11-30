@@ -13,6 +13,9 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+
+// Silence the live console trace (see Trace#out); the JSON trace is unaffected.
+process.env.KIRA_TRACE_QUIET = '1';
 import { investigate, noIncidentEvidence } from '../src/agent.js';
 import { run as fetchMetrics } from '../src/tools/fetch_metrics.js';
 import { stubPrometheus, restore } from './helpers/prometheus.js';
@@ -100,7 +103,7 @@ async function runWith({ with5xx = false, logs = LOGS_EMPTY, health = HEALTHY } 
   const runTool = async (name, args) =>
     name === 'fetch_metrics' ? fetchMetrics(args) : name === 'fetch_logs' ? logs : health;
   const client = scripted([{ toolCalls: allThree }, { text: HALLUCINATION }]);
-  return (await investigate('Is anything wrong with checkout?', { verbose: false, client, runTool })).answer;
+  return (await investigate('Is anything wrong with checkout?', { verbose: false, retryDelayMs: 0, client, runTool })).answer;
 }
 
 test('1: clean signals (only 4xx) -> fixed "No active incident found" answer, model text discarded', async () => {

@@ -173,7 +173,7 @@ Classify every diagnosis into exactly one category, from the evidence:
 | Category | What the tools show |
 |---|---|
 | `code-bug` | 5xx from a service whose logs show an exception **with a stack trace** |
-| `latency` | `fetch_metrics` `latency_anomalies` (p50/p95 far above normal), **no 5xx**. Latency propagates upstream like errors: the origin is the **deepest** slow service in the call graph, not the one with the biggest number |
+| `latency` | `fetch_metrics` `latency_anomalies` (p50/p95/p99 far above the service's own pre-incident baseline - each entry says `why`), **no 5xx**, no pod problem. A listed latency anomaly is a real fault: never answer `none` while one is reported. Latency propagates upstream like errors: the origin is the **deepest** slow service in the call graph, not the one with the biggest number |
 | `crash-loop` | a pod in `CrashLoopBackOff` (process keeps exiting; exit code in `last_termination`), logs may show the startup error |
 | `out-of-memory` | `last_termination.reason: OOMKilled` — the container exceeded its memory limit and was killed |
 | `bad-config` | a pod running but **not Ready** and/or errors connecting to a dependency (e.g. `ENOTFOUND`, `ECONNREFUSED` to a database host, `readiness_check_failed`) |

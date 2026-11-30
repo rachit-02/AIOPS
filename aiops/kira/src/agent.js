@@ -26,10 +26,11 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { config } from './config.js';
+import { config, parseTimeRange } from './config.js';
 import { toolDefinitions, runTool, summarise } from './tools/index.js';
 import { createModelClient } from './model/index.js';
 import { Trace } from './trace.js';
+import { checkCategory, recheckPrompt, lowConfidenceBanner } from './consistency.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -95,7 +96,7 @@ const NEGATION = /\b(not|unaffected|no errors?|0 errors|zero errors|healthy|unch
  * services were measured, and which of them showed errors (a non-zero 5xx
  * rate, 5xx counted in the window, or 5xx on a pod only minutes old).
  */
-export function errorEvidence(metricsResults, logsResults = [], healthResults = []) {
+export function errorEvidence(metricsResults, logsResults = [], healthResults = [], { logsSinceMs = null } = {}) {
   const seen = new Set();
   const erroring = new Set();
   for (const r of metricsResults) {
@@ -115,7 +116,7 @@ export function errorEvidence(metricsResults, logsResults = [], healthResults = 
   // Error LOGS are evidence too. Metrics lag a freshly restarted pod, so a
   // service can have error lines while fetch_metrics still shows 0 5xx; it
   // must not be dropped from the blast radius for that.
-  for (const svc of servicesWithErrorLogs(logsResults)) erroring.add(svc);
+  for (const svc of servicesWithErrorLogs(logsResults, { sinceMs: logsSinceMs })) erroring.add(svc);
   // Not every fault is a 5xx. A service that is SLOW (latency anomaly) or has
   // a pod that cannot run (CrashLoopBackOff, OOMKilled, ImagePullBackOff,
   // not Ready) is affected too, and must not be removed from the blast radius
@@ -124,6 +125,20 @@ export function errorEvidence(metricsResults, logsResults = [], healthResults = 
   for (const svc of servicesWithHealthProblems(healthResults)) erroring.add(svc);
   const zeroErrors = [...seen].filter((s) => !erroring.has(s));
   return { erroring, zeroErrors };
+}
+
+/**
+ * Start of the investigation's evidence window: now minus the NARROWEST
+ * fetch_metrics window (what the investigation actually measured). null when
+ * no window is known, which means "no cutoff".
+ */
+export function evidenceCutoff(metricsResults, now = Date.now()) {
+  const secs = metricsResults
+    .map((r) => {
+      try { return parseTimeRange(r?.query_window); } catch { return NaN; }
+    })
+    .filter((x) => Number.isFinite(x) && x > 0);
+  return secs.length ? now - Math.min(...secs) * 1000 : null;
 }
 
 /** Services with an unhealthy pod or an unfinished rollout, per fetch_health. */
@@ -149,12 +164,25 @@ const noLatencyAnomaly = (metrics) => metrics.every((r) => (r?.summary?.latency_
  * In "all" mode the per-service breakdown says which; for a single service,
  * the result is that service.
  */
-export function servicesWithErrorLogs(logsResults) {
+export function servicesWithErrorLogs(logsResults, { sinceMs = null } = {}) {
   const out = new Set();
   for (const r of logsResults) {
     if (!r) continue;
     const errorish = r.level_filter === 'error' || (r.exception_count ?? 0) > 0;
     if (!errorish || !((r.total_matching_lines ?? 0) > 0)) continue;
+    // With a cutoff, only RECENT lines count, attributed per message. A log
+    // query defaults to 15 minutes; a previous incident's lines inside that
+    // window (observed: a crash loop's startup errors, 7 minutes old, kept an
+    // unrelated service in the next incident's blast radius) are history.
+    if (sinceMs !== null && Array.isArray(r.messages) && r.messages.length) {
+      for (const m of r.messages) {
+        const seen = Date.parse(m.last_seen ?? '');
+        if (Number.isFinite(seen) && seen < sinceMs) continue;
+        const who = m.services?.length ? m.services : r.service && r.service !== 'all' ? [r.service] : [];
+        for (const svc of who) out.add(svc);
+      }
+      continue;
+    }
     if (Array.isArray(r.by_service)) {
       for (const s of r.by_service) {
         if (s.lines > 0 && (r.level_filter === 'error' || s.exceptions > 0)) out.add(s.service);
@@ -202,8 +230,11 @@ export function metricsLagNote(metricsResults, logsResults) {
  *
  * @returns {{ answer: string, removed: string[] }}
  */
-export function enforceBlastRadius(answer, metricsResults, logsResults = [], healthResults = []) {
-  const { erroring, zeroErrors } = errorEvidence(metricsResults, logsResults, healthResults);
+export function enforceBlastRadius(answer, metricsResults, logsResults = [], healthResults = [], { now = Date.now() } = {}) {
+  // Evidence must be as recent as the window the investigation measured.
+  const { erroring, zeroErrors } = errorEvidence(metricsResults, logsResults, healthResults, {
+    logsSinceMs: evidenceCutoff(metricsResults, now),
+  });
   if (!zeroErrors.length) return { answer, removed: [] };
 
   const lines = answer.split('\n');
@@ -245,8 +276,8 @@ export function enforceBlastRadius(answer, metricsResults, logsResults = [], hea
   // Trim trailing blank lines so the note sits with the section it corrects.
   while (kept.length && kept[kept.length - 1].trim() === '') kept.pop();
   kept.push(
-    `_Evidence check: removed ${names.join(', ')} from the blast radius - fetch_metrics shows zero errors for ` +
-      `${names.length === 1 ? 'it' : 'them'}._`,
+    `_Evidence check: removed ${names.join(', ')} from the blast radius - no tool shows evidence for ` +
+      `${names.length === 1 ? 'it' : 'them'} (no 5xx, latency anomaly, health problem or recent error logs)._`,
     '',
   );
   return { answer: [...lines.slice(0, start + 1), ...kept, ...lines.slice(end)].join('\n'), removed: names };
@@ -484,7 +515,33 @@ export function evidenceDigest({ metrics, logs, health }) {
   ].join('\n');
 }
 
-async function partialDiagnosis({ client, system, messages, trace, missing, evidence, verbose }) {
+/**
+ * One model call, retried ONCE after a short wait if the model server errors
+ * or returns nothing at all (neither text nor a tool call). Observed in the
+ * v1 evaluation: Ollama returned 500 "model runner has unexpectedly stopped
+ * ... CUDA error: out of memory" and the run produced no answer. Both the
+ * failure and the retry are recorded in the trace. A second failure is
+ * returned / thrown as before.
+ */
+export async function chatWithRetry(client, request, trace, delayMs = 5000) {
+  const wait = () => new Promise((r) => setTimeout(r, delayMs));
+  let res;
+  try {
+    res = await client.chat(request);
+  } catch (err) {
+    trace.modelRetry(`model error: ${String(err.message).slice(0, 300)}`, delayMs);
+    await wait();
+    return client.chat(request);
+  }
+  if (!String(res?.text ?? '').trim() && !(res?.toolCalls ?? []).length) {
+    trace.modelRetry('empty output (no text, no tool calls)', delayMs);
+    await wait();
+    return client.chat(request);
+  }
+  return res;
+}
+
+async function partialDiagnosis({ client, system, messages, trace, missing, evidence, verbose, retryDelayMs }) {
   messages.push({
     role: 'user',
     text:
@@ -498,7 +555,7 @@ async function partialDiagnosis({ client, system, messages, trace, missing, evid
     // No tools offered, so the only possible reply is text. (Anthropic
     // rejects a conversation containing tool_use blocks without the tool
     // definitions, so they stay declared there; any call is ignored below.)
-    const res = await client.chat({ system, messages, tools: client.provider === 'anthropic' ? toolDefinitions : [] });
+    const res = await chatWithRetry(client, { system, messages, tools: client.provider === 'anthropic' ? toolDefinitions : [] }, trace, retryDelayMs);
     trace.addUsage(res.usage);
     text = (res.text ?? '').trim();
     if (verbose && text) trace.say('[turn limit] final no-tool diagnosis');
@@ -524,7 +581,10 @@ async function partialDiagnosis({ client, system, messages, trace, missing, evid
  */
 export async function investigate(
   incident,
-  { verbose = true, client: injected, onEvent = () => {}, runTool: execTool = runTool } = {},
+  {
+    verbose = true, client: injected, onEvent = () => {}, runTool: execTool = runTool,
+    retryDelayMs = config.modelRetryDelayMs,
+  } = {},
 ) {
   const client = injected ?? createModelClient();
   const trace = new Trace({
@@ -551,12 +611,19 @@ export async function investigate(
   let answer = '';
   let turn = 0;
   let emptyTurns = 0;
+  /** The category consistency check re-asks the model at most once. */
+  let recheck = null;
+  const consistencyOpts = () => ({ sinceMs: evidenceCutoff(metricsResults) });
 
   while (turn < config.maxTurns) {
     turn++;
     trace.turn(turn);
 
-    const res = await client.chat({ system, messages, tools: toolDefinitions });
+    // During the one consistency re-check no tools are offered: the model
+    // re-reads the evidence it already has.
+    const tools = recheck?.pending && client.provider !== 'anthropic' ? [] : toolDefinitions;
+    const res = await chatWithRetry(client, { system, messages, tools }, trace, retryDelayMs);
+    if (recheck) recheck.pending = false;
     trace.addUsage(res.usage);
     if (res.thinking && verbose) trace.thinking(res.thinking);
 
@@ -679,7 +746,25 @@ ${lag}` : '');
         // shows only the first line.)
         trace.say(`[no-incident guard: ${quiet.kind}] model conclusion discarded:\n${res.text}`);
         answer = quiet.answer;
+        break;
+      }
+
+      // Evidence -> category consistency (src/consistency.js): a Category
+      // that contradicts decisive tool evidence is put back to the model
+      // once; if it persists the answer is marked low confidence, never
+      // silently rewritten.
+      const check = checkCategory(res.text, evidence, consistencyOpts());
+      if (check.contradicts && !recheck) {
+        recheck = { pending: true, first: check };
+        trace.say(`[consistency] Category "${check.stated}" contradicts decisive evidence for ${check.supported.join('/')}; re-asking once`);
+        messages.push({ role: 'user', text: recheckPrompt(check) });
+        continue;
+      }
+      if (check.contradicts) {
+        trace.say(`[consistency] still "${check.stated}" after the re-check; marked low confidence`);
+        answer = `${lowConfidenceBanner(check)}\n\n${res.text}`;
       } else {
+        if (recheck) trace.say(`[consistency] re-check resolved: Category is now "${check.stated}"`);
         answer = res.text;
       }
       break;
@@ -720,7 +805,11 @@ ${lag}` : '');
     if (quiet) {
       answer = quiet.answer;
     } else {
-      answer = await partialDiagnosis({ client, system, messages, trace, missing, evidence, verbose });
+      answer = await partialDiagnosis({ client, system, messages, trace, missing, evidence, verbose, retryDelayMs });
+      // No turns left to re-ask; a contradiction is only marked.
+      const check = checkCategory(answer, evidence, consistencyOpts());
+      // ("unknown" is the evidence digest admitting it has no category - not a contradiction.)
+      if (check.contradicts && check.stated && check.stated !== 'unknown') answer = `${lowConfidenceBanner(check)}\n\n${answer}`;
     }
   }
 

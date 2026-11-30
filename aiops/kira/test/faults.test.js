@@ -4,6 +4,9 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+
+// Silence the live console trace (see Trace#out); the JSON trace is unaffected.
+process.env.KIRA_TRACE_QUIET = '1';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { FAULTS, faultIdInText, REPO_ROOT, LIVE_FILE } from '../src/faults.js';
@@ -96,7 +99,7 @@ test('F2 latency: guards stay off, and zero-5xx slow services stay in the blast 
 
   const ANSWER = '### Root cause\n**Category:** latency\n`product` adds ~1.2 s.\n### Blast radius\n**Affected services:** product (origin), gateway, orders\n';
   const runTool = async (name) => (name === 'fetch_metrics' ? metrics : name === 'fetch_logs' ? NO_ERROR_LOGS : CLEAN_HEALTH);
-  const { answer } = await investigate('slow?', { verbose: false, client: scripted([{ toolCalls: ALL3 }, { text: ANSWER }]), runTool });
+  const { answer } = await investigate('slow?', { verbose: false, retryDelayMs: 0, client: scripted([{ toolCalls: ALL3 }, { text: ANSWER }]), runTool });
   assert.doesNotMatch(answer, /No active incident/);
   assert.match(answer, /\*\*Affected services:\*\* product \(origin\), gateway\n/);
   assert.match(answer, /removed orders/);
@@ -122,6 +125,6 @@ test('F3 crash loop: a crashing new pod (old pod serving, no 5xx) vetoes both gu
 
   const ANSWER = '### Root cause\n**Category:** crash-loop\n`user` keeps exiting.\n### Blast radius\n**Affected services:** user (origin), gateway\n';
   const runTool = async (name) => (name === 'fetch_metrics' ? metrics : name === 'fetch_logs' ? oneLine : health);
-  const { answer } = await investigate('crash?', { verbose: false, client: scripted([{ toolCalls: ALL3 }, { text: ANSWER }]), runTool });
+  const { answer } = await investigate('crash?', { verbose: false, retryDelayMs: 0, client: scripted([{ toolCalls: ALL3 }, { text: ANSWER }]), runTool });
   assert.match(answer, /\*\*Affected services:\*\* user \(origin\)\n/, 'user kept, zero-error gateway removed');
 });

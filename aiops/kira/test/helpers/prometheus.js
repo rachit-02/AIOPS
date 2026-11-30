@@ -22,6 +22,9 @@ export const restore = () => { globalThis.fetch = realFetch; };
  * @param {Array}    [o.routes]           [[{job,route,status}, count]] increase() by route, 4xx/5xx
  * @param {object}   [o.raw5xx]           { job: count } raw 5xx counter (read only for fresh pods)
  * @param {object}   [o.latency]          { job: { p50, p95, p99 } } in SECONDS (default: none)
+ * @param {object}   [o.baseline]         { job: { p50, p95, p99 } } pre-incident baseline (the `offset` query);
+ *                                        defaults to `latency`, i.e. "nothing changed"
+ * @param {object}   [o.lastMinute]       { job: { p50, p95 } } over the last minute; defaults to `latency`
  */
 export function stubPrometheus({
   jobs = ['gateway', 'frontend', 'order', 'orders'],
@@ -32,6 +35,8 @@ export function stubPrometheus({
   routes = [],
   raw5xx = {},
   latency = {},
+  baseline = null,
+  lastMinute = null,
 } = {}) {
   const perJob = (obj, dflt) => jobs.filter((j) => (obj[j] ?? dflt) !== undefined).map((job) => [{ job }, obj[job] ?? dflt]);
   const quantile = (expr) => (expr.includes('(0.50,') ? 'p50' : expr.includes('(0.95,') ? 'p95' : 'p99');
@@ -42,7 +47,8 @@ export function stubPrometheus({
     else if (expr.startsWith('time() - max by (job) (process_start_time_seconds')) body = vec(perJob(podAge, 3600));
     else if (expr.includes('histogram_quantile')) {
       const q = quantile(expr);
-      body = vec(Object.entries(latency).map(([job, l]) => [{ job }, l[q]]));
+      const src = expr.includes(' offset ') ? (baseline ?? latency) : expr.includes('[60s]') ? (lastMinute ?? latency) : latency;
+      body = vec(Object.entries(src).filter(([, l]) => l[q] !== undefined).map(([job, l]) => [{ job }, l[q]]));
     }
     else if (expr.startsWith('sum by (job,route,status) (increase(')) body = vec(routes);
     else if (expr.startsWith('sum by (job,status) (increase(')) body = vec(window);

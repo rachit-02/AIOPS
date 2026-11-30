@@ -9,6 +9,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+
+// Silence the live console trace (see Trace#out); the JSON trace is unaffected.
+process.env.KIRA_TRACE_QUIET = '1';
 import { investigate, enforceBlastRadius, callKey } from '../src/agent.js';
 
 // fetch_metrics shaped like the real tool: `order` erroring, `orders` clean.
@@ -87,7 +90,7 @@ test('1: an identical call in a later turn returns the cached result marked ALRE
   const { runs, runTool } = fakeTools();
   const events = [];
   const { answer } = await investigate('test incident', {
-    verbose: false, client, runTool, onEvent: (e) => events.push(e),
+    verbose: false, retryDelayMs: 0, client, runTool, onEvent: (e) => events.push(e),
   });
 
   // Executed once, not three times.
@@ -119,7 +122,7 @@ test('1: identical calls in the SAME turn share one execution without a note', a
     { text: ANSWER },
   ]);
   const { runs, runTool } = fakeTools();
-  await investigate('x', { verbose: false, client, runTool });
+  await investigate('x', { verbose: false, retryDelayMs: 0, client, runTool });
   assert.equal(runs.filter((k) => k.startsWith('fetch_metrics|')).length, 1);
   const msgs = client.seen.at(-1).filter((m) => m.toolCallId === 'a' || m.toolCallId === 'b');
   assert.equal(msgs.length, 2);
@@ -138,7 +141,7 @@ test('1: a failed call is not cached, so a repeat really retries', async () => {
     { toolCalls: [call('b', 'fetch_logs', args), call('c', 'fetch_metrics', { service: 'all' }), call('d', 'fetch_health', { service: 'all' })] },
     { text: ANSWER },
   ]);
-  await investigate('x', { verbose: false, client, runTool });
+  await investigate('x', { verbose: false, retryDelayMs: 0, client, runTool });
   assert.equal(attempts, 2);
   const retry = client.seen.at(-1).find((m) => m.toolCallId === 'b');
   assert.doesNotMatch(retry.content, /ALREADY FETCHED/);
@@ -150,7 +153,7 @@ test('2: a zero-error service is dropped from the blast radius of the final answ
     { text: ANSWER },
   ]);
   const { runTool } = fakeTools();
-  const { answer } = await investigate('x', { verbose: false, client, runTool });
+  const { answer } = await investigate('x', { verbose: false, retryDelayMs: 0, client, runTool });
 
   const blast = answer.split('### Blast radius')[1].split('### Recommended fix')[0];
   assert.match(blast, /\*\*Affected services:\*\* order \(origin\), gateway, frontend \(collateral\)\s*\n/);

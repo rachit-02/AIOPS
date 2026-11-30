@@ -51,6 +51,8 @@ export const config = {
   // than this means something is wrong and we should fail loudly rather than
   // silently spend money in a loop.
   maxTurns: Number(process.env.KIRA_MAX_TURNS) || 12,
+  // Wait before the single retry of a failed / empty model call (agent.js chatWithRetry).
+  modelRetryDelayMs: Number(process.env.KIRA_MODEL_RETRY_DELAY_MS) || 5000,
 
   // COST AND ACCURACY GUARDRAIL. An unbounded log fetch is both expensive
   // (tokens) and worse for diagnosis - a wall of 5,000 lines buries the three

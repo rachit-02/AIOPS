@@ -1,0 +1,1773 @@
+{
+ "source": "docs/evaluation/kira-eval-2026-11-27-2054.csv (v1 evaluation, qwen2.5:7b)",
+ "note": "Verbatim answers and tool results of real v1 failures, copied from the (gitignored) traces for the v2 regression tests.",
+ "runs": [
+  {
+   "scenario": "F2",
+   "run": 2,
+   "trace_file": "2026-11-27T21-15-14-748Z.json",
+   "started_at": "2026-11-27T21:15:14.748Z",
+   "answer": "**Category:** none\n\n### Evidence\n- **Metrics:** \n  - `auth`, `frontend`, `gateway`, `order`, `orders`, `product`, and `user` services show no 5xx errors over the last 5 minutes. The `client_errors_4xx_in_window` for `frontend`, `gateway`, `order`, and `orders` services indicate 24 occurrences of `400` errors, but these are client responses and not server failures.\n  - `product` service shows a latency anomaly with p50 at 4ms, p95 at 2196ms, and p99 at 2439ms, which is significantly higher than normal.\n  - `auth`, `frontend`, `gateway`, `order`, `orders`, `product`, and `user` services have a client error rate of 0% and no server errors.\n\n- **Logs:** \n  - No matching log lines were found for the `error` level over the last 5 minutes. This suggests that the service is not logging at this level, the window is wrong, or the service is not the one failing.\n\n- **Health:** \n  - All pods are `Ready` with no restarts in the last 10 minutes, ruling out crashes, OOM kills, image-pull failures, and scheduling problems. The `product` service has 18 lifetime restarts, but these are older and not a current fault.\n\n### Blast radius\n**Affected services:** product (origin)\n_Evidence check: removed auth, frontend, gateway, order, orders from the blast radius - fetch_metrics shows zero errors for them._\n\n### Recommended fix\nThe `product` service is experiencing latency issues, which are propagating to the `gateway`, `frontend`, `auth`, `order`, and `orders` services. The recommended fix is to validate the input parameters in the `product` service to ensure that they are not malformed or missing. Specifically, check the validation logic in the `product` service to ensure that all required fields are present and valid before processing the request. If the issue is due to a specific field, return a `400` error with a message indicating the field that is missing or invalid.\n\n### Prevention\nTo prevent this issue in the future, add input validation layers in the `product` service to ensure that all incoming requests are properly validated before they reach the business logic. Additionally, implement unit tests to cover the validation logic and ensure that it is robust against various edge cases. Consider setting up alerts for high latency in the `product` service to proactively monitor and address performance issues.",
+   "tool_results": {
+    "fetch_metrics": [
+     {
+      "arguments": {
+       "service": "all",
+       "time_range": "5m"
+      },
+      "result": {
+       "source": "prometheus",
+       "query_window": "5m",
+       "namespace": "aiops-dev",
+       "counts_note": "All counts are approximate totals WITHIN the last 5m, summed across pod restarts. No lifetime / since-pod-start totals are reported.",
+       "services": [
+        {
+         "service": "auth",
+         "scrape_up": true,
+         "requests_per_second": 0,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 4944,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "frontend",
+         "scrape_up": true,
+         "requests_per_second": 0.973,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0072,
+          "p95": 1.8682,
+          "p99": 2.3736
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 24,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 24
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 4944,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "unmatched",
+           "status": "400",
+           "approx_count": 24
+          }
+         ]
+        },
+        {
+         "service": "gateway",
+         "scrape_up": true,
+         "requests_per_second": 0.97,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0036,
+          "p95": 1.889,
+          "p99": 2.3778
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 24,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 24
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 4942,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "/api/orders",
+           "status": "400",
+           "approx_count": 24
+          }
+         ]
+        },
+        {
+         "service": "order",
+         "scrape_up": true,
+         "requests_per_second": 0.162,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.005,
+          "p95": 1.925,
+          "p99": 2.385
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 24,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 24
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 434,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "/orders",
+           "status": "400",
+           "approx_count": 24
+          }
+         ]
+        },
+        {
+         "service": "orders",
+         "scrape_up": true,
+         "requests_per_second": 0.405,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0025,
+          "p95": 0.0048,
+          "p99": 0.005
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 4942,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "product",
+         "scrape_up": true,
+         "requests_per_second": 0.468,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0039,
+          "p95": 2.1964,
+          "p99": 2.4393
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 123,
+         "pod_started_recently": true,
+         "server_errors_5xx_since_this_pod_started": 0,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "user",
+         "scrape_up": true,
+         "requests_per_second": 0,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 4944,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        }
+       ],
+       "summary": {
+        "services_with_errors": [],
+        "server_errors_5xx_in_window": false,
+        "recently_started_pods": [
+         {
+          "service": "product",
+          "age_seconds": 123
+         }
+        ],
+        "metrics_lag_note": "product (123s) started recently: its counters reset and rate windows need a few scrapes, so 5xx figures for it may LAG reality by a minute or two. If fetch_logs shows errors for it, trust the logs - do not conclude \"no errors\".",
+        "latency_anomalies": [
+         {
+          "service": "product",
+          "p50_ms": 4,
+          "p95_ms": 2196,
+          "p99_ms": 2439
+         }
+        ],
+        "latency_note": "Latency propagates UPSTREAM exactly like errors: a slow product makes order, gateway and frontend slow too. The origin is the DEEPEST slow service in the call graph (product/auth/user/orders below order, below gateway, below frontend), not the slowest number.",
+        "client_errors_4xx_in_window": {
+         "frontend": 24,
+         "gateway": 24,
+         "order": 24
+        },
+        "client_errors_note": "4xx are CLIENT responses (400 validation, 401/403 missing or expired token, 404 not found, 409 conflict/out of stock). The server handled them correctly. They are not server failures, not a root cause, and not \"propagated errors\" on their own; gateway and frontend repeat the same 4xx because they proxy it.",
+        "highest_error_rate": null,
+        "note": null
+       }
+      }
+     }
+    ],
+    "fetch_logs": [
+     {
+      "arguments": {
+       "service": "all",
+       "time_range": "5m"
+      },
+      "result": {
+       "source": "loki",
+       "service": "all",
+       "level_filter": "error",
+       "query_window": "5m",
+       "threw_exceptions": false,
+       "exception_count": 0,
+       "by_service": [],
+       "logql": "{kubernetes_namespace_name=\"aiops-dev\", level=\"error\"} | json",
+       "total_matching_lines": 0,
+       "distinct_messages": 0,
+       "messages": [],
+       "note": "No matching log lines. Either the service is not logging at this level, the window is wrong, or the service is not the one failing. This is not by itself evidence of health."
+      }
+     }
+    ],
+    "fetch_health": [
+     {
+      "arguments": {
+       "service": "all"
+      },
+      "result": {
+       "source": "kubernetes_api",
+       "namespace": "aiops-dev",
+       "deployments": [
+        {
+         "name": "auth",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-auth:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "frontend",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-frontend:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "gateway",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-gateway:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "order",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-order:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "orders",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-orders:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "product",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-product:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "user",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-user:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        }
+       ],
+       "pods": [
+        {
+         "name": "auth-664d97b4d5-76tsk",
+         "service": "auth",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-auth:05056ce"
+        },
+        {
+         "name": "frontend-55bf49dd7c-htdpl",
+         "service": "frontend",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-frontend:05056ce"
+        },
+        {
+         "name": "gateway-6c9588688f-8x8pp",
+         "service": "gateway",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-gateway:05056ce"
+        },
+        {
+         "name": "order-6c88867755-clscz",
+         "service": "order",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 0,
+         "last_restart_at": null,
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": null,
+         "last_termination": null,
+         "problem": null,
+         "started_at": "2026-11-27T21:08:03.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-order:05056ce"
+        },
+        {
+         "name": "orders-767d96d69-wk6sl",
+         "service": "orders",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-orders:05056ce"
+        },
+        {
+         "name": "postgres-0",
+         "service": "postgres",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 13,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-09-20T17:48:07.000Z",
+         "node": "aiops-local-worker2",
+         "image": "docker.io/library/postgres:16-alpine"
+        },
+        {
+         "name": "product-66d47b4cf5-lnsb9",
+         "service": "product",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 0,
+         "last_restart_at": null,
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": null,
+         "last_termination": null,
+         "problem": null,
+         "started_at": "2026-11-27T21:13:15.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-product:05056ce"
+        },
+        {
+         "name": "user-7cd7d6c545-4lmqn",
+         "service": "user",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-user:05056ce"
+        }
+       ],
+       "recent_warning_events": [],
+       "summary": {
+        "total_pods": 8,
+        "ready_pods": 8,
+        "total_restarts": 18,
+        "recent_restarts": 0,
+        "unhealthy": [],
+        "rollouts_not_complete": [],
+        "interpretation": "All pods are Ready with no restarts in the last 10 minutes (the 18 lifetime restart(s) are older, e.g. from a node or Docker restart, and are not a current fault). This RULES OUT crashes, OOM kills, image-pull failures and scheduling problems. A service returning errors while in this state is failing inside application code, not infrastructure."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "scenario": "F3",
+   "run": 1,
+   "trace_file": "2026-11-27T21-22-04-003Z.json",
+   "started_at": "2026-11-27T21:22:04.003Z",
+   "answer": "### Root cause\n**Category:** bad-config\n\nThe `user` service is failing due to a fatal startup error, as evidenced by the logs. The service is not ready and has been restarted recently with an exit code of 1, indicating a configuration or initialization issue.\n\n### Evidence\n- **Metrics:** \n  - `user` has no server errors (5xx) or client errors (4xx) in the last 5 minutes.\n  - The `user` service is not showing any latency anomalies.\n  - The `user` service has a high number of client errors (400) in the last 5 minutes, with 24 occurrences of `startup check failed: SEED_CRASH_ON_START is set; exiting`.\n\n- **Logs:** \n  - The `user` service threw no exceptions, but it did observe failures with the message `startup check failed: SEED_CRASH_ON_START is set; exiting`. This is recorded twice in the logs, indicating a repeated error.\n  - The `user` service is not the origin of the failure, as it only has access-log entries and no stack traces.\n\n- **Health:** \n  - The `user` service has been restarted recently (2 times) with an exit code of 1, indicating a configuration or initialization issue.\n  - The `user` service is not ready, and the pod is in a `BackOff` state, suggesting a persistent issue.\n\n### Blast radius\n**Affected services:** user (origin)\n\nUsers may experience issues with user registration and profile management, as the `user` service is the origin of the failure.\n\n### Recommended fix\nThe `user` service is failing due to a configuration issue. The specific problem is that the `SEED_CRASH_ON_START` environment variable is set to `true`. To fix this, the environment variable should be set to `false` in the deployment configuration.\n\n### Prevention\nTo prevent this issue in the future, add a validation layer in the `user` service to check for the presence and value of the `SEED_CRASH_ON_START` environment variable. Additionally, implement a pre-deployment check to ensure that the environment variable is correctly configured before the service is rolled out.",
+   "tool_results": {
+    "fetch_metrics": [
+     {
+      "arguments": {
+       "service": "all",
+       "time_range": "5m"
+      },
+      "result": {
+       "source": "prometheus",
+       "query_window": "5m",
+       "namespace": "aiops-dev",
+       "counts_note": "All counts are approximate totals WITHIN the last 5m, summed across pod restarts. No lifetime / since-pod-start totals are reported.",
+       "services": [
+        {
+         "service": "auth",
+         "scrape_up": true,
+         "requests_per_second": 0,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 5354,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "frontend",
+         "scrape_up": true,
+         "requests_per_second": 0.965,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0077,
+          "p95": 2.0628,
+          "p99": 2.4126
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 24,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 24
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 5354,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "unmatched",
+           "status": "400",
+           "approx_count": 24
+          }
+         ]
+        },
+        {
+         "service": "gateway",
+         "scrape_up": true,
+         "requests_per_second": 0.965,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0039,
+          "p95": 2.0628,
+          "p99": 2.4126
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 24,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 24
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 5352,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "/api/orders",
+           "status": "400",
+           "approx_count": 24
+          }
+         ]
+        },
+        {
+         "service": "order",
+         "scrape_up": true,
+         "requests_per_second": 0.158,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0049,
+          "p95": 2.0781,
+          "p99": 2.4156
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 24,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 24
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 844,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "/orders",
+           "status": "400",
+           "approx_count": 24
+          }
+         ]
+        },
+        {
+         "service": "orders",
+         "scrape_up": true,
+         "requests_per_second": 0.401,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0025,
+          "p95": 0.0047,
+          "p99": 0.005
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 5352,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "product",
+         "scrape_up": true,
+         "requests_per_second": 0.475,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0042,
+          "p95": 2.2962,
+          "p99": 2.4592
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 169,
+         "pod_started_recently": true,
+         "server_errors_5xx_since_this_pod_started": 0,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "user",
+         "scrape_up": true,
+         "requests_per_second": 0,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 5354,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        }
+       ],
+       "summary": {
+        "services_with_errors": [],
+        "server_errors_5xx_in_window": false,
+        "recently_started_pods": [
+         {
+          "service": "product",
+          "age_seconds": 169
+         }
+        ],
+        "metrics_lag_note": "product (169s) started recently: its counters reset and rate windows need a few scrapes, so 5xx figures for it may LAG reality by a minute or two. If fetch_logs shows errors for it, trust the logs - do not conclude \"no errors\".",
+        "latency_anomalies": [
+         {
+          "service": "frontend",
+          "p50_ms": 8,
+          "p95_ms": 2063,
+          "p99_ms": 2413
+         },
+         {
+          "service": "order",
+          "p50_ms": 5,
+          "p95_ms": 2078,
+          "p99_ms": 2416
+         },
+         {
+          "service": "gateway",
+          "p50_ms": 4,
+          "p95_ms": 2063,
+          "p99_ms": 2413
+         },
+         {
+          "service": "product",
+          "p50_ms": 4,
+          "p95_ms": 2296,
+          "p99_ms": 2459
+         }
+        ],
+        "latency_note": "Latency propagates UPSTREAM exactly like errors: a slow product makes order, gateway and frontend slow too. The origin is the DEEPEST slow service in the call graph (product/auth/user/orders below order, below gateway, below frontend), not the slowest number.",
+        "client_errors_4xx_in_window": {
+         "frontend": 24,
+         "gateway": 24,
+         "order": 24
+        },
+        "client_errors_note": "4xx are CLIENT responses (400 validation, 401/403 missing or expired token, 404 not found, 409 conflict/out of stock). The server handled them correctly. They are not server failures, not a root cause, and not \"propagated errors\" on their own; gateway and frontend repeat the same 4xx because they proxy it.",
+        "highest_error_rate": null,
+        "note": null
+       }
+      }
+     }
+    ],
+    "fetch_logs": [
+     {
+      "arguments": {
+       "service": "all",
+       "time_range": "5m"
+      },
+      "result": {
+       "source": "loki",
+       "service": "all",
+       "level_filter": "error",
+       "query_window": "5m",
+       "threw_exceptions": false,
+       "exception_count": 0,
+       "by_service": [
+        {
+         "service": "user",
+         "lines": 2,
+         "exceptions": 0,
+         "threw": false
+        }
+       ],
+       "logql": "{kubernetes_namespace_name=\"aiops-dev\", level=\"error\"} | json",
+       "total_matching_lines": 2,
+       "distinct_messages": 1,
+       "messages": [
+        {
+         "event": "fatal_startup_error",
+         "has_stack_trace": false,
+         "message": "startup check failed: SEED_CRASH_ON_START is set; exiting",
+         "services": [
+          "user"
+         ],
+         "count": 2,
+         "first_seen": "2026-11-27T21:21:53.971Z",
+         "last_seen": "2026-11-27T21:21:57.971Z",
+         "example": {
+          "timestamp": "2026-11-27T21:21:53.971Z",
+          "level": null,
+          "route": null,
+          "status": null,
+          "request_id": null,
+          "upstream": null,
+          "stack": null
+         }
+        }
+       ],
+       "note": "No stack traces here - only access-log entries recording a status. This service OBSERVED failures but did not throw them, which is the signature of a proxy or caller propagating a downstream error."
+      }
+     }
+    ],
+    "fetch_health": [
+     {
+      "arguments": {
+       "service": "all"
+      },
+      "result": {
+       "source": "kubernetes_api",
+       "namespace": "aiops-dev",
+       "deployments": [
+        {
+         "name": "auth",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-auth:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "frontend",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-frontend:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "gateway",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-gateway:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "order",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-order:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "orders",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-orders:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "product",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-product:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "user",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-user:05056ce",
+         "rollout_complete": false,
+         "strategy": "RollingUpdate"
+        }
+       ],
+       "pods": [
+        {
+         "name": "auth-664d97b4d5-76tsk",
+         "service": "auth",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-auth:05056ce"
+        },
+        {
+         "name": "frontend-55bf49dd7c-htdpl",
+         "service": "frontend",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-frontend:05056ce"
+        },
+        {
+         "name": "gateway-6c9588688f-8x8pp",
+         "service": "gateway",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-gateway:05056ce"
+        },
+        {
+         "name": "order-6c88867755-clscz",
+         "service": "order",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 0,
+         "last_restart_at": null,
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": null,
+         "last_termination": null,
+         "problem": null,
+         "started_at": "2026-11-27T21:08:03.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-order:05056ce"
+        },
+        {
+         "name": "orders-767d96d69-wk6sl",
+         "service": "orders",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-orders:05056ce"
+        },
+        {
+         "name": "postgres-0",
+         "service": "postgres",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 13,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-09-20T17:48:07.000Z",
+         "node": "aiops-local-worker2",
+         "image": "docker.io/library/postgres:16-alpine"
+        },
+        {
+         "name": "product-5dbf47d75c-n7thd",
+         "service": "product",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 0,
+         "last_restart_at": null,
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": null,
+         "last_termination": null,
+         "problem": null,
+         "started_at": "2026-11-27T21:19:20.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-product:05056ce"
+        },
+        {
+         "name": "user-6cb95fd467-s8hq7",
+         "service": "user",
+         "phase": "Running",
+         "ready": false,
+         "restarts": 2,
+         "last_restart_at": "2026-11-27T21:21:57.000Z",
+         "restarted_recently": true,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Error",
+         "last_termination": {
+          "reason": "Error",
+          "exit_code": 1,
+          "finished_at": "2026-11-27T21:21:57.000Z"
+         },
+         "problem": "restarted recently (last exit: Error, code 1)",
+         "started_at": "2026-11-27T21:21:43.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-user:05056ce"
+        },
+        {
+         "name": "user-7cd7d6c545-4lmqn",
+         "service": "user",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-user:05056ce"
+        }
+       ],
+       "recent_warning_events": [
+        {
+         "object": "user-6cb95fd467-s8hq7",
+         "reason": "BackOff",
+         "message": "Back-off restarting failed container user in pod user-6cb95fd467-s8hq7_aiops-dev(292b0f8a-3e06-4a39-8ff7-7b6a64184ae3)",
+         "count": 2,
+         "last_seen": "2026-11-27T21:22:02.000Z"
+        }
+       ],
+       "summary": {
+        "total_pods": 9,
+        "ready_pods": 8,
+        "total_restarts": 20,
+        "recent_restarts": 1,
+        "unhealthy": [
+         {
+          "name": "user-6cb95fd467-s8hq7",
+          "service": "user",
+          "ready": false,
+          "state": "running",
+          "reason": null,
+          "message": null,
+          "last_termination": {
+           "reason": "Error",
+           "exit_code": 1,
+           "finished_at": "2026-11-27T21:21:57.000Z"
+          },
+          "restarts": 2,
+          "last_restart_at": "2026-11-27T21:21:57.000Z",
+          "problem": "restarted recently (last exit: Error, code 1)"
+         }
+        ],
+        "rollouts_not_complete": [
+         {
+          "deployment": "user",
+          "desired": 1,
+          "updated": 1,
+          "available": 1,
+          "image": "ghcr.io/rachit-02/aiops-user:05056ce"
+         }
+        ],
+        "interpretation": "1 pod(s) not Ready or restarted in the last 10 minutes: user - restarted recently (last exit: Error, code 1). Infrastructure or startup fault is in play. A pod that cannot start while an older pod of the same Deployment keeps serving means users may see nothing, but the fault is real."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "scenario": "F4",
+   "run": 1,
+   "trace_file": "2026-11-27T21-29-50-042Z.json",
+   "started_at": "2026-11-27T21:29:50.042Z",
+   "answer": "**Category:** out-of-memory\n\n**Evidence:**\n- **Metrics:** \n  - `auth` has 1 restart due to `OOMKilled`, indicating it exceeded its memory limit.\n  - `frontend`, `gateway`, `order`, `orders`, `product`, and `user` show no 5xx errors, and their latency is within normal ranges.\n- **Logs:** \n  - `user` shows 2 error lines with the message \"startup check failed: SEED_CRASH_ON_START is set; exiting\". This service did not throw exceptions and only has access-log entries, indicating it is a proxy or caller propagating a downstream error.\n- **Health:** \n  - `auth` has 1 restart due to `OOMKilled`, and its readiness probe failed, showing it is not healthy.\n  - `frontend`, `gateway`, `order`, `orders`, `product`, and `user` are all healthy with 0 restarts.\n\n**Blast radius:**\n- **Affected services:** auth (origin), user (collateral).\n- Users may experience issues with the shop, but the `orders` and `product` services show no errors and are unaffected.\n_Evidence check: removed frontend, gateway, order, orders, product from the blast radius - fetch_metrics shows zero errors for them._\n\n**Recommended fix:**\n- Increase the memory limit for the `auth` service to ensure it can handle the load without being killed.\n\n**Prevention:**\n- Implement memory usage monitoring and alerts for the `auth` service.\n- Add a validation layer to ensure the input to the `auth` service is within acceptable limits to prevent memory exhaustion.",
+   "tool_results": {
+    "fetch_metrics": [
+     {
+      "arguments": {
+       "service": "all",
+       "time_range": "5m"
+      },
+      "result": {
+       "source": "prometheus",
+       "query_window": "5m",
+       "namespace": "aiops-dev",
+       "counts_note": "All counts are approximate totals WITHIN the last 5m, summed across pod restarts. No lifetime / since-pod-start totals are reported.",
+       "services": [
+        {
+         "service": "auth",
+         "scrape_up": true,
+         "requests_per_second": 0,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 8,
+         "pod_started_recently": true,
+         "server_errors_5xx_since_this_pod_started": 0,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "frontend",
+         "scrape_up": true,
+         "requests_per_second": 1.183,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0083,
+          "p95": 0.0239,
+          "p99": 0.0451
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 30,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 30
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 5820,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "unmatched",
+           "status": "400",
+           "approx_count": 30
+          }
+         ]
+        },
+        {
+         "service": "gateway",
+         "scrape_up": true,
+         "requests_per_second": 1.183,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0045,
+          "p95": 0.0199,
+          "p99": 0.0402
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 30,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 30
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 5818,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "/api/orders",
+           "status": "400",
+           "approx_count": 30
+          }
+         ]
+        },
+        {
+         "service": "order",
+         "scrape_up": true,
+         "requests_per_second": 0.196,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.005,
+          "p95": 0.035,
+          "p99": 0.072
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 29,
+          "by_status": [
+           {
+            "status": "400",
+            "count": 29
+           }
+          ]
+         },
+         "youngest_pod_age_seconds": 1310,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": [
+          {
+           "route": "/orders",
+           "status": "400",
+           "approx_count": 29
+          }
+         ]
+        },
+        {
+         "service": "orders",
+         "scrape_up": true,
+         "requests_per_second": 0.49,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0025,
+          "p95": 0.0048,
+          "p99": 0.005
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 5818,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "product",
+         "scrape_up": true,
+         "requests_per_second": 0.584,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": 0.0029,
+          "p95": 0.0087,
+          "p99": 0.02
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 635,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        },
+        {
+         "service": "user",
+         "scrape_up": true,
+         "requests_per_second": 0,
+         "error_rate_percent": 0,
+         "latency_seconds": {
+          "p50": null,
+          "p95": null,
+          "p99": null
+         },
+         "server_errors_5xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "client_errors_4xx_in_window": {
+          "approx_total": 0,
+          "by_status": []
+         },
+         "youngest_pod_age_seconds": 5820,
+         "pod_started_recently": false,
+         "failing_routes": [],
+         "client_error_routes_4xx": []
+        }
+       ],
+       "summary": {
+        "services_with_errors": [],
+        "server_errors_5xx_in_window": false,
+        "recently_started_pods": [
+         {
+          "service": "auth",
+          "age_seconds": 8
+         }
+        ],
+        "metrics_lag_note": "auth (8s) started recently: its counters reset and rate windows need a few scrapes, so 5xx figures for it may LAG reality by a minute or two. If fetch_logs shows errors for it, trust the logs - do not conclude \"no errors\".",
+        "latency_anomalies": [],
+        "latency_note": null,
+        "client_errors_4xx_in_window": {
+         "frontend": 30,
+         "gateway": 30,
+         "order": 29
+        },
+        "client_errors_note": "4xx are CLIENT responses (400 validation, 401/403 missing or expired token, 404 not found, 409 conflict/out of stock). The server handled them correctly. They are not server failures, not a root cause, and not \"propagated errors\" on their own; gateway and frontend repeat the same 4xx because they proxy it.",
+        "highest_error_rate": null,
+        "note": null
+       }
+      }
+     }
+    ],
+    "fetch_logs": [
+     {
+      "arguments": {
+       "service": "all",
+       "time_range": "5m"
+      },
+      "result": {
+       "source": "loki",
+       "service": "all",
+       "level_filter": "error",
+       "query_window": "5m",
+       "threw_exceptions": false,
+       "exception_count": 0,
+       "by_service": [
+        {
+         "service": "user",
+         "lines": 2,
+         "exceptions": 0,
+         "threw": false
+        }
+       ],
+       "logql": "{kubernetes_namespace_name=\"aiops-dev\", level=\"error\"} | json",
+       "total_matching_lines": 2,
+       "distinct_messages": 1,
+       "messages": [
+        {
+         "event": "fatal_startup_error",
+         "has_stack_trace": false,
+         "message": "startup check failed: SEED_CRASH_ON_START is set; exiting",
+         "services": [
+          "user"
+         ],
+         "count": 2,
+         "first_seen": "2026-11-27T21:24:59.808Z",
+         "last_seen": "2026-11-27T21:27:46.688Z",
+         "example": {
+          "timestamp": "2026-11-27T21:24:59.808Z",
+          "level": null,
+          "route": null,
+          "status": null,
+          "request_id": null,
+          "upstream": null,
+          "stack": null
+         }
+        }
+       ],
+       "note": "No stack traces here - only access-log entries recording a status. This service OBSERVED failures but did not throw them, which is the signature of a proxy or caller propagating a downstream error."
+      }
+     }
+    ],
+    "fetch_health": [
+     {
+      "arguments": {
+       "service": "all"
+      },
+      "result": {
+       "source": "kubernetes_api",
+       "namespace": "aiops-dev",
+       "deployments": [
+        {
+         "name": "auth",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-auth:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "frontend",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-frontend:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "gateway",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-gateway:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "order",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-order:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "orders",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-orders:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "product",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-product:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        },
+        {
+         "name": "user",
+         "desired": 1,
+         "ready": 1,
+         "available": 1,
+         "updated": 1,
+         "image": "ghcr.io/rachit-02/aiops-user:05056ce",
+         "rollout_complete": true,
+         "strategy": "RollingUpdate"
+        }
+       ],
+       "pods": [
+        {
+         "name": "auth-cd5c84dc4-pvdxt",
+         "service": "auth",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T21:29:47.000Z",
+         "restarted_recently": true,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "OOMKilled",
+         "last_termination": {
+          "reason": "OOMKilled",
+          "exit_code": 137,
+          "finished_at": "2026-11-27T21:29:47.000Z"
+         },
+         "problem": "OOMKilled - exceeded its memory limit",
+         "started_at": "2026-11-27T21:28:28.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-auth:05056ce"
+        },
+        {
+         "name": "frontend-55bf49dd7c-htdpl",
+         "service": "frontend",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-frontend:05056ce"
+        },
+        {
+         "name": "gateway-6c9588688f-8x8pp",
+         "service": "gateway",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-gateway:05056ce"
+        },
+        {
+         "name": "order-6c88867755-clscz",
+         "service": "order",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 0,
+         "last_restart_at": null,
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": null,
+         "last_termination": null,
+         "problem": null,
+         "started_at": "2026-11-27T21:08:03.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-order:05056ce"
+        },
+        {
+         "name": "orders-767d96d69-wk6sl",
+         "service": "orders",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker",
+         "image": "ghcr.io/rachit-02/aiops-orders:05056ce"
+        },
+        {
+         "name": "postgres-0",
+         "service": "postgres",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 13,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-09-20T17:48:07.000Z",
+         "node": "aiops-local-worker2",
+         "image": "docker.io/library/postgres:16-alpine"
+        },
+        {
+         "name": "product-5dbf47d75c-n7thd",
+         "service": "product",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 0,
+         "last_restart_at": null,
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": null,
+         "last_termination": null,
+         "problem": null,
+         "started_at": "2026-11-27T21:19:20.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-product:05056ce"
+        },
+        {
+         "name": "user-7cd7d6c545-4lmqn",
+         "service": "user",
+         "phase": "Running",
+         "ready": true,
+         "restarts": 1,
+         "last_restart_at": "2026-11-27T19:52:45.000Z",
+         "restarted_recently": false,
+         "state": "running",
+         "state_reason": null,
+         "state_message": null,
+         "last_termination_reason": "Unknown",
+         "last_termination": {
+          "reason": "Unknown",
+          "exit_code": 255,
+          "finished_at": "2026-11-27T19:52:45.000Z"
+         },
+         "problem": null,
+         "started_at": "2026-11-25T12:15:57.000Z",
+         "node": "aiops-local-worker2",
+         "image": "ghcr.io/rachit-02/aiops-user:05056ce"
+        }
+       ],
+       "recent_warning_events": [
+        {
+         "object": "auth-cd5c84dc4-pvdxt",
+         "reason": "Unhealthy",
+         "message": "Readiness probe failed: Get \"http://10.244.1.17:3000/ready\": dial tcp 10.244.1.17:3000: connect: connection refused",
+         "count": 1,
+         "last_seen": "2026-11-27T21:29:47.000Z"
+        },
+        {
+         "object": "auth-664d97b4d5-76tsk",
+         "reason": "Unhealthy",
+         "message": "Readiness probe failed: Get \"http://10.244.2.8:3000/ready\": dial tcp 10.244.2.8:3000: connect: connection refused",
+         "count": 1,
+         "last_seen": "2026-11-27T21:28:41.000Z"
+        },
+        {
+         "object": "user-6cb95fd467-s8hq7",
+         "reason": "BackOff",
+         "message": "Back-off restarting failed container user in pod user-6cb95fd467-s8hq7_aiops-dev(292b0f8a-3e06-4a39-8ff7-7b6a64184ae3)",
+         "count": 14,
+         "last_seen": "2026-11-27T21:27:54.000Z"
+        },
+        {
+         "object": "user-6cb95fd467-s8hq7",
+         "reason": "Unhealthy",
+         "message": "Readiness probe failed: Get \"http://10.244.1.16:3000/ready\": dial tcp 10.244.1.16:3000: connect: connection refused",
+         "count": 3,
+         "last_seen": "2026-11-27T21:27:47.000Z"
+        }
+       ],
+       "summary": {
+        "total_pods": 8,
+        "ready_pods": 8,
+        "total_restarts": 18,
+        "recent_restarts": 1,
+        "unhealthy": [
+         {
+          "name": "auth-cd5c84dc4-pvdxt",
+          "service": "auth",
+          "ready": true,
+          "state": "running",
+          "reason": null,
+          "message": null,
+          "last_termination": {
+           "reason": "OOMKilled",
+           "exit_code": 137,
+           "finished_at": "2026-11-27T21:29:47.000Z"
+          },
+          "restarts": 1,
+          "last_restart_at": "2026-11-27T21:29:47.000Z",
+          "problem": "OOMKilled - exceeded its memory limit"
+         }
+        ],
+        "rollouts_not_complete": [],
+        "interpretation": "1 pod(s) not Ready or restarted in the last 10 minutes: auth - OOMKilled - exceeded its memory limit. Infrastructure or startup fault is in play. A pod that cannot start while an older pod of the same Deployment keeps serving means users may see nothing, but the fault is real."
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

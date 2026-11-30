@@ -14,6 +14,9 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+
+// Silence the live console trace (see Trace#out); the JSON trace is unaffected.
+process.env.KIRA_TRACE_QUIET = '1';
 import { investigate, weakSignalEvidence, WEAK_LOG_LINES } from '../src/agent.js';
 import { run as fetchMetrics } from '../src/tools/fetch_metrics.js';
 import { run as fetchLogs } from '../src/tools/fetch_logs.js';
@@ -128,7 +131,7 @@ async function healthyRun({ logs = BLIP_LINES, window = [[{ job: 'gateway', stat
     ] },
     { text: HALLUCINATION },
   ]);
-  const { answer } = await investigate('Is checkout OK?', { verbose: false, client, runTool });
+  const { answer } = await investigate('Is checkout OK?', { verbose: false, retryDelayMs: 0, client, runTool });
   return { answer, client };
 }
 

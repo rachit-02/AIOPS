@@ -43,21 +43,32 @@ export class Trace {
     this.turns = [];
     this.toolCalls = [];
     this.nudges = [];
+    /** Failed or empty model calls that were retried once (agent.js chatWithRetry). */
+    this.modelRetries = [];
+    // KIRA_TRACE_QUIET=1 silences the live console trace (the JSON trace file is
+    // still written). Used by the test suite: many investigations' worth of
+    // console output in one process broke Node's test-runner IPC.
+    this.quiet = process.env.KIRA_TRACE_QUIET === '1';
     this.usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
     this.answer = null;
 
-    console.log(`\n${c.bold}${'='.repeat(74)}${c.reset}`);
-    console.log(`${c.bold}  KIRA — incident investigation${c.reset}`);
-    console.log(`${'='.repeat(74)}`);
-    console.log(`  ${c.dim}model    ${c.reset}${model}`);
-    console.log(`  ${c.dim}incident ${c.reset}${incident}`);
-    console.log(`  ${c.dim}started  ${c.reset}${this.startedAt.toISOString()}`);
+    this.out(`\n${c.bold}${'='.repeat(74)}${c.reset}`);
+    this.out(`${c.bold}  KIRA — incident investigation${c.reset}`);
+    this.out(`${'='.repeat(74)}`);
+    this.out(`  ${c.dim}model    ${c.reset}${model}`);
+    this.out(`  ${c.dim}incident ${c.reset}${incident}`);
+    this.out(`  ${c.dim}started  ${c.reset}${this.startedAt.toISOString()}`);
+  }
+
+  /** Console output for the live trace, unless quiet. */
+  out(...args) {
+    if (!this.quiet) console.log(...args);
   }
 
   turn(n) {
     this.currentTurn = n;
     this.onEvent({ type: 'turn', turn: n });
-    console.log(`\n${c.dim}${'─'.repeat(28)} turn ${n} ${'─'.repeat(28)}${c.reset}`);
+    this.out(`\n${c.dim}${'─'.repeat(28)} turn ${n} ${'─'.repeat(28)}${c.reset}`);
   }
 
   /** Claude's own summarised reasoning, when display:"summarized" is enabled. */
@@ -66,7 +77,7 @@ export class Trace {
     this.turns.push({ turn: this.currentTurn, type: 'thinking', text });
     this.onEvent({ type: 'thinking', text });
     const wrapped = text.trim().split('\n').map((l) => `  ${c.dim}│${c.reset} ${l}`).join('\n');
-    console.log(`  ${c.cyan}[reasoning]${c.reset}\n${wrapped}`);
+    this.out(`  ${c.cyan}[reasoning]${c.reset}\n${wrapped}`);
   }
 
   /** Narration Claude emits alongside tool calls. */
@@ -74,13 +85,13 @@ export class Trace {
     if (!text?.trim()) return;
     this.turns.push({ turn: this.currentTurn, type: 'text', text });
     this.onEvent({ type: 'say', text });
-    console.log(`  ${c.dim}[says]${c.reset} ${text.trim().split('\n')[0].slice(0, 160)}`);
+    this.out(`  ${c.dim}[says]${c.reset} ${text.trim().split('\n')[0].slice(0, 160)}`);
   }
 
   toolStart(name, args) {
     this.onEvent({ type: 'tool_start', tool: name, args });
-    console.log(`  ${c.yellow}▶ TOOL${c.reset} ${c.bold}${name}${c.reset}`);
-    console.log(`    ${c.dim}args${c.reset}  ${JSON.stringify(args)}`);
+    this.out(`  ${c.yellow}▶ TOOL${c.reset} ${c.bold}${name}${c.reset}`);
+    this.out(`    ${c.dim}args${c.reset}  ${JSON.stringify(args)}`);
     return { name, args, startedAt: Date.now() };
   }
 
@@ -102,8 +113,8 @@ export class Trace {
     };
     this.toolCalls.push(record);
     this.onEvent({ type: 'tool_end', tool: handle.name, args: handle.args, ok, summary, error, duration_ms: ms, cached });
-    if (ok) console.log(`    ${c.green}✓${c.reset} ${ms}ms  ${c.dim}→${c.reset} ${summary}`);
-    else console.log(`    ${c.red}✗${c.reset} ${ms}ms  ${c.red}${error}${c.reset}`);
+    if (ok) this.out(`    ${c.green}✓${c.reset} ${ms}ms  ${c.dim}→${c.reset} ${summary}`);
+    else this.out(`    ${c.red}✗${c.reset} ${ms}ms  ${c.red}${error}${c.reset}`);
     return record;
   }
 
@@ -113,10 +124,17 @@ export class Trace {
    * the difference in tool-calling reliability between models, and a run that
    * needed nudging is a weaker result than one that did not.
    */
+  /** A model call failed or returned nothing; it is retried once after `delayMs`. */
+  modelRetry(reason, delayMs) {
+    this.modelRetries.push({ turn: this.currentTurn, reason, retry_after_ms: delayMs, at: new Date().toISOString() });
+    this.onEvent({ type: 'model_retry', reason, delayMs });
+    this.out(`  ${c.yellow}! MODEL RETRY${c.reset} ${reason} ${c.dim}(retrying once in ${delayMs} ms)${c.reset}`);
+  }
+
   nudge(missing, remaining) {
     this.nudges.push({ turn: this.currentTurn, missing: [...missing], remaining });
     this.onEvent({ type: 'nudge', missing: [...missing], remaining });
-    console.log(
+    this.out(
       `  ${c.yellow}! NUDGE${c.reset} model tried to conclude without: ${c.bold}${missing.join(', ')}${c.reset}` +
         `  ${c.dim}(${remaining} retr${remaining === 1 ? 'y' : 'ies'} left)${c.reset}`,
     );
@@ -142,32 +160,32 @@ export class Trace {
       ? 'free (local inference)'
       : `~$${cost.toFixed(4)}`;
 
-    console.log(`\n${c.bold}${'='.repeat(74)}${c.reset}`);
-    console.log(`${c.bold}  DIAGNOSIS${c.reset}`);
-    console.log(`${'='.repeat(74)}\n`);
-    console.log(answer);
+    this.out(`\n${c.bold}${'='.repeat(74)}${c.reset}`);
+    this.out(`${c.bold}  DIAGNOSIS${c.reset}`);
+    this.out(`${'='.repeat(74)}\n`);
+    this.out(answer);
 
-    console.log(`\n${c.bold}${'='.repeat(74)}${c.reset}`);
-    console.log(`${c.bold}  TRACE SUMMARY${c.reset}  ${c.dim}(what the diagnosis was actually built from)${c.reset}`);
-    console.log(`${'='.repeat(74)}`);
+    this.out(`\n${c.bold}${'='.repeat(74)}${c.reset}`);
+    this.out(`${c.bold}  TRACE SUMMARY${c.reset}  ${c.dim}(what the diagnosis was actually built from)${c.reset}`);
+    this.out(`${'='.repeat(74)}`);
     for (const t of this.toolCalls) {
-      console.log(`  ${t.ok ? c.green + '✓' : c.red + '✗'}${c.reset} turn ${t.turn}  ${t.tool.padEnd(15)} ${JSON.stringify(t.arguments)}`);
+      this.out(`  ${t.ok ? c.green + '✓' : c.red + '✗'}${c.reset} turn ${t.turn}  ${t.tool.padEnd(15)} ${JSON.stringify(t.arguments)}`);
     }
     // The headline check: an answer produced without all three signals is not
     // a correlation, whatever it claims. Printed pass/fail, not buried.
-    console.log(
+    this.out(
       missing.length === 0
         ? `\n  ${c.green}ALL THREE SIGNALS USED${c.reset} — metrics, logs and health each queried independently.`
         : `\n  ${c.red}INCOMPLETE — never called: ${missing.join(', ')}${c.reset}`,
     );
     if (this.nudges.length) {
-      console.log(
+      this.out(
         `  ${c.yellow}${this.nudges.length} nudge(s) needed${c.reset} ${c.dim}- the model tried to conclude early; ` +
           `a frontier model typically needs none.${c.reset}`,
       );
     }
-    console.log(`  ${c.dim}turns    ${c.reset}${this.currentTurn}   ${c.dim}tool calls ${c.reset}${this.toolCalls.length}   ${c.dim}wall time ${c.reset}${(durationMs / 1000).toFixed(1)}s`);
-    console.log(
+    this.out(`  ${c.dim}turns    ${c.reset}${this.currentTurn}   ${c.dim}tool calls ${c.reset}${this.toolCalls.length}   ${c.dim}wall time ${c.reset}${(durationMs / 1000).toFixed(1)}s`);
+    this.out(
       `  ${c.dim}tokens   ${c.reset}in ${this.usage.input_tokens.toLocaleString()} ` +
         `(cache read ${this.usage.cache_read_input_tokens.toLocaleString()})  ` +
         `out ${this.usage.output_tokens.toLocaleString()}   ${c.dim}${costLabel}${c.reset}`,
@@ -188,6 +206,7 @@ export class Trace {
           all_three_signals_used: missing.length === 0,
           missing_tools: missing,
           nudges: this.nudges,
+          model_retries: this.modelRetries,
           usage: this.usage,
           estimated_cost_usd: Number(cost.toFixed(4)),
           cost_label: costLabel,
@@ -197,7 +216,7 @@ export class Trace {
         2,
       ),
     );
-    console.log(`  ${c.dim}trace    ${c.reset}${file}\n`);
+    this.out(`  ${c.dim}trace    ${c.reset}${file}\n`);
     return { allThreeUsed: missing.length === 0, missing, file, cost, durationMs, nudgeCount: this.nudges.length };
   }
 }

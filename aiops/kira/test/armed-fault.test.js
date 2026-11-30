@@ -14,6 +14,9 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+
+// Silence the live console trace (see Trace#out); the JSON trace is unaffected.
+process.env.KIRA_TRACE_QUIET = '1';
 import { investigate, metricsLagNote, noIncidentEvidence, PARTIAL_MARK } from '../src/agent.js';
 import { run as fetchMetrics } from '../src/tools/fetch_metrics.js';
 import { config } from '../src/config.js';
@@ -95,7 +98,7 @@ function scripted(responses) {
 }
 
 const DIAGNOSIS = [
-  '### Root cause', '`order` throws reading line1 of a missing shipping address.',
+  '### Root cause', '**Category:** code-bug', '`order` throws reading line1 of a missing shipping address.',
   '### Evidence', '- **Logs:** 6 exceptions.',
   '### Blast radius', '**Affected services:** order (origin)',
   '### Recommended fix', 'Validate shippingAddress and return 400.',
@@ -115,7 +118,7 @@ test('4: guard never fires when a later per-service log call found errors (live 
     { toolCalls: [{ id: 'h', name: 'fetch_health', args: { service: 'order' } }] },
     { text: DIAGNOSIS },
   ]);
-  const { answer } = await investigate('checkout failing', { verbose: false, client, runTool });
+  const { answer } = await investigate('checkout failing', { verbose: false, retryDelayMs: 0, client, runTool });
 
   assert.doesNotMatch(answer, /No active incident found/);
   assert.match(answer, /`order` throws reading line1/);
@@ -155,7 +158,7 @@ const fakeTools = async (name, args) =>
 
 test('3: hitting the turn limit makes one final no-tool call and returns a marked partial diagnosis', async () => {
   const client = scripted(toolHappy({ text: DIAGNOSIS }));
-  const { answer } = await investigate('checkout failing', { verbose: false, client, runTool: fakeTools });
+  const { answer } = await investigate('checkout failing', { verbose: false, retryDelayMs: 0, client, runTool: fakeTools });
 
   assert.equal(client.calls.length, config.maxTurns + 1, 'exactly one extra call');
   const final = client.calls.at(-1);
@@ -163,7 +166,7 @@ test('3: hitting the turn limit makes one final no-tool call and returns a marke
   assert.match(final.messages.at(-1).text, /TURN LIMIT REACHED .*Do not call any more tools/);
   assert.ok(answer.startsWith(PARTIAL_MARK), answer.slice(0, 80));
   assert.match(answer, /written from the evidence gathered so far/);
-  assert.match(answer, /### Root cause\n`order` throws reading line1/);
+  assert.match(answer, /### Root cause\n\*\*Category:\*\* code-bug\n`order` throws reading line1/);
   assert.doesNotMatch(answer, /\[stopped:/);
 });
 
@@ -172,7 +175,7 @@ test('3: three empty model replies return a marked evidence digest instead of th
     { toolCalls: [{ id: 'lo', name: 'fetch_logs', args: { service: 'order', level: 'error' } }] },
     { text: '' }, { text: '' }, { text: '' },
   ]);
-  const { answer } = await investigate('checkout failing', { verbose: false, client, runTool: fakeTools });
+  const { answer } = await investigate('checkout failing', { verbose: false, retryDelayMs: 0, client, runTool: fakeTools });
   assert.match(answer, /^\*\*Investigation aborted: the model returned empty responses three turns running\*\*/);
   assert.match(answer, /### Root cause\n\*\*Category:\*\* unknown\nNot determined/);
   assert.match(answer, /error lines for order/);
@@ -180,7 +183,7 @@ test('3: three empty model replies return a marked evidence digest instead of th
 
 test('3: if the final call returns nothing, a five-heading digest of the evidence is returned', async () => {
   const client = scripted(toolHappy({ text: '' }));
-  const { answer } = await investigate('checkout failing', { verbose: false, client, runTool: fakeTools });
+  const { answer } = await investigate('checkout failing', { verbose: false, retryDelayMs: 0, client, runTool: fakeTools });
   assert.ok(answer.startsWith(PARTIAL_MARK));
   const headings = [...answer.matchAll(/^### (.+)$/gm)].map((m) => m[1]);
   assert.deepEqual(headings, ['Root cause', 'Evidence', 'Blast radius', 'Recommended fix', 'Prevention']);

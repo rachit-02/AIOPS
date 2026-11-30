@@ -23,9 +23,62 @@ async function instant(expr) {
   return (body.data.result || []).map((r) => ({ labels: r.metric, value: Number(r.value[1]) }));
 }
 
-/** A service is "slow" at p50 >= 800 ms or p95 >= 2 s (see latency_anomalies). */
+/** Absolute floor: slow at p50 >= 800 ms or p95 >= 2 s, whatever the baseline. */
 export const LATENCY_P50_S = 0.8;
 export const LATENCY_P95_S = 2;
+
+/**
+ * Relative rule: a quantile is anomalous when it is at least RATIO x its own
+ * pre-incident baseline, at least ABS_MIN_S in absolute terms, and at least
+ * DELTA_MIN_S above the baseline. Needs MIN_REQUESTS in the window, so one
+ * slow request on a near-idle service is not an incident.
+ */
+export const LATENCY_RATIO = 4;
+export const LATENCY_ABS_MIN_S = 0.25;
+export const LATENCY_DELTA_MIN_S = 0.2;
+export const LATENCY_MIN_REQUESTS = 20;
+/** Baseline = this window, ending where the current window starts. */
+export const BASELINE_WINDOW = '30m';
+
+/**
+ * Decide whether one service's latency is anomalous. Pure, for tests.
+ *
+ *   current  { p50, p95, p99 }  over the query window (seconds)
+ *   recent   { p50, p95 }       over the last minute - catches a fault that
+ *                               started inside a longer, otherwise-healthy window
+ *   baseline { p50, p95, p99 }  over BASELINE_WINDOW before the query window
+ *   requests                     requests in the query window
+ *
+ * Returns null, or { strength: 'strong' | 'moderate', reasons: [...] }.
+ * Observed with fixed thresholds only: a 1.2 s fault 1 minute into a 5 minute
+ * window gave p50 3 ms / p95 1.75 s - under both thresholds - so the
+ * no-incident guard answered "no active incident". Against its own 5 ms
+ * baseline that p95 is a 350x rise.
+ */
+export function latencyAnomaly({ current = {}, recent = {}, baseline = {}, requests = 0 }) {
+  const fin = (x) => (Number.isFinite(x) ? x : NaN);
+  const worst = (q) => Math.max(fin(current[q]) || 0, fin(recent[q]) || 0);
+  const ms = (s) => `${Math.round(s * 1000)} ms`;
+  const reasons = [];
+  let strong = false;
+
+  if (worst('p50') >= LATENCY_P50_S) { reasons.push(`p50 ${ms(worst('p50'))} >= ${ms(LATENCY_P50_S)}`); strong = true; }
+  if (worst('p95') >= LATENCY_P95_S) { reasons.push(`p95 ${ms(worst('p95'))} >= ${ms(LATENCY_P95_S)}`); strong = true; }
+
+  if (requests >= LATENCY_MIN_REQUESTS) {
+    for (const q of ['p50', 'p95', 'p99']) {
+      const c = worst(q);
+      const b = fin(baseline[q]);
+      if (!Number.isFinite(b) || b <= 0) continue;
+      if (c >= LATENCY_ABS_MIN_S && c >= LATENCY_RATIO * b && c - b >= LATENCY_DELTA_MIN_S) {
+        const ratio = c / b;
+        reasons.push(`${q} ${ms(c)} vs baseline ${ms(b)} (x${ratio >= 100 ? Math.round(ratio) : ratio.toFixed(1)})`);
+        if (ratio >= 10) strong = true;
+      }
+    }
+  }
+  return reasons.length ? { strength: strong ? 'strong' : 'moderate', reasons } : null;
+}
 
 const round = (n, dp = 2) => (Number.isFinite(n) ? Number(n.toFixed(dp)) : null);
 
@@ -84,7 +137,10 @@ export async function run({ service, time_range = '15m' }) {
   // (arming or disarming the seeded fault restarts the order pod). increase()
   // extrapolates at the window edges, so counts are labelled approximate;
   // they answer "were there 5xx, roughly how many", not an exact tally.
-  const [rate, errRate, p50, p95, p99, up, podAge, statusWindow, routeWindow, raw5xx] = await Promise.all([
+  const hq = (q, range, offset = '') =>
+    instant(`histogram_quantile(${q}, sum by (le,job) (rate(http_request_duration_seconds_bucket{${sel}}[${range}]${offset ? ` offset ${offset}` : ''})))`);
+  const [rate, errRate, p50, p95, p99, up, podAge, statusWindow, routeWindow, raw5xx,
+    b50, b95, b99, r50, r95] = await Promise.all([
     instant(`sum by (job) (rate(http_requests_total{${sel}}[${w}]))`),
     instant(`sum by (job) (rate(http_requests_total{${sel},status=~"5.."}[${w}]))`),
     instant(`histogram_quantile(0.50, sum by (le,job) (rate(http_request_duration_seconds_bucket{${sel}}[${w}])))`),
@@ -100,6 +156,14 @@ export async function run({ service, time_range = '15m' }) {
     // where "since this pod started" is itself recent and rate() has not
     // caught up yet. Never reported for an older pod.
     instant(`sum by (job) (http_requests_total{${sel},status=~"5.."})`),
+    // Each service's OWN pre-incident baseline: the BASELINE_WINDOW that
+    // ends where the current window starts (see latencyAnomaly).
+    hq('0.50', BASELINE_WINDOW, w).catch(() => []),
+    hq('0.95', BASELINE_WINDOW, w).catch(() => []),
+    hq('0.99', BASELINE_WINDOW, w).catch(() => []),
+    // The last minute: a fault that began inside a longer window.
+    hq('0.50', '60s').catch(() => []),
+    hq('0.95', '60s').catch(() => []),
   ]);
 
   const pick = (arr, job) => arr.find((r) => r.labels.job === job)?.value;
@@ -142,6 +206,9 @@ export async function run({ service, time_range = '15m' }) {
       // 0/0 -> NaN on an idle service.
       error_rate_percent: rps > 0 ? round((eps / rps) * 100) : 0,
       latency_seconds: { p50: round(pick(p50, job), 4), p95: round(pick(p95, job), 4), p99: round(pick(p99, job), 4) },
+      // This service's own normal, and the last minute (see latencyAnomaly).
+      latency_baseline_seconds: { p50: round(pick(b50, job), 4), p95: round(pick(b95, job), 4), p99: round(pick(b99, job), 4) },
+      latency_last_minute_seconds: { p50: round(pick(r50, job), 4), p95: round(pick(r95, job), 4) },
       server_errors_5xx_in_window: { approx_total: sum(server), by_status: server },
       client_errors_4xx_in_window: { approx_total: sum(client), by_status: client },
       youngest_pod_age_seconds: Number.isFinite(age) ? Math.round(age) : null,
@@ -168,14 +235,29 @@ export async function run({ service, time_range = '15m' }) {
   // bcrypt-bound auth. Exported thresholds keep the guard and the dashboard in
   // step with this definition.
   const slow = services
-    .filter((s) => (s.latency_seconds.p50 ?? 0) >= LATENCY_P50_S || (s.latency_seconds.p95 ?? 0) >= LATENCY_P95_S)
-    .map((s) => ({
-      service: s.service,
-      p50_ms: Math.round((s.latency_seconds.p50 ?? 0) * 1000),
-      p95_ms: Math.round((s.latency_seconds.p95 ?? 0) * 1000),
-      p99_ms: Math.round((s.latency_seconds.p99 ?? 0) * 1000),
-    }))
-    .sort((a, b) => b.p50_ms - a.p50_ms);
+    .map((s) => {
+      const verdict = latencyAnomaly({
+        current: s.latency_seconds,
+        recent: s.latency_last_minute_seconds,
+        baseline: s.latency_baseline_seconds,
+        requests: (s.requests_per_second ?? 0) * Number(w.replace('s', '')),
+      });
+      if (!verdict) return null;
+      const ms = (x) => (Number.isFinite(x) ? Math.round(x * 1000) : null);
+      return {
+        service: s.service,
+        strength: verdict.strength,
+        p50_ms: ms(s.latency_seconds.p50),
+        p95_ms: ms(s.latency_seconds.p95),
+        p99_ms: ms(s.latency_seconds.p99),
+        last_minute_p95_ms: ms(s.latency_last_minute_seconds.p95),
+        baseline_p95_ms: ms(s.latency_baseline_seconds.p95),
+        baseline_p99_ms: ms(s.latency_baseline_seconds.p99),
+        why: verdict.reasons,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => (b.p95_ms ?? 0) - (a.p95_ms ?? 0));
   const with4xx = services.filter((s) => s.client_errors_4xx_in_window.approx_total > 0);
 
   return {
@@ -202,9 +284,9 @@ export async function run({ service, time_range = '15m' }) {
         : null,
       latency_anomalies: slow,
       latency_note: slow.length
-        ? 'Latency propagates UPSTREAM exactly like errors: a slow product makes order, gateway and frontend ' +
-          'slow too. The origin is the DEEPEST slow service in the call graph (product/auth/user/orders below ' +
-          'order, below gateway, below frontend), not the slowest number.'
+        ? 'Latency propagates UPSTREAM exactly like errors: a slow backend makes every caller above it slow ' +
+          'too. The origin is the DEEPEST slow service in the call graph, not the one with the largest number. ' +
+          'Each entry says why it is anomalous, including against the service\'s own pre-incident baseline.'
         : null,
       client_errors_4xx_in_window: Object.fromEntries(
         with4xx.map((s) => [s.service, s.client_errors_4xx_in_window.approx_total]),

@@ -70,6 +70,23 @@ recorded.
 The exact patterns are in `scripts/eval-kira/score.js`
 (`EXPECTATIONS`), with unit tests in `score.test.js`.
 
+## Comparing runs and measuring detection
+
+```bash
+# v2 run, with the corrected v1 shown side by side per scenario
+node scripts/eval-kira --runs 5 --label v2 --compare docs/evaluation/kira-eval-2026-11-27-2054-rescored.csv
+
+# also measure AUTOMATIC detection (Kira's alert poller): time from the
+# arming commit to the incident, and the score of the automatic diagnosis
+node scripts/eval-kira --faults F1 --runs 1 --detect
+```
+
+`--label` names the output `kira-eval-<label>-<date>.csv/.md`. Detection rows
+(`run = auto`) get their own table and never count in the per-run accuracy.
+From v2 the recovery wait between scenarios also requires p95 < 2 s and no
+error-level log lines in the window (v1 checked 5xx and p50 only), so one
+scenario's tail cannot leak into the next.
+
 ## Reproducing
 
 ```bash

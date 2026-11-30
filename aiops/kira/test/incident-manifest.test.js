@@ -1,11 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { flagPattern, REPO_ROOT } from '../src/incident.js';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
 
 /**
  * Regression tests for the incident toggle's manifest edit.

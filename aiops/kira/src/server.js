@@ -16,9 +16,11 @@ import { config } from './config.js';
 import { runTool } from './tools/index.js';
 import { latencySeries, errorRateSeries } from './dashboard-queries.js';
 import { investigate } from './agent.js';
-import { FAULTS, faultById, faultLabel, activeFaultInCluster, activeFaultInGit, faultHistory, setFault } from './faults.js';
+import { FAULTS, faultById, faultLabel, activeFaultInCluster, activeFaultInGit, faultHistory, setFault, git, REPO_ROOT } from './faults.js';
 import { createIncidentManager, fetchPrometheusAlerts } from './incidents.js';
 import { correlateIncident, recentChanges, previewRollback, rollback } from './changes.js';
+import { suggestFix } from './suggest-fix.js';
+import { createModelClient } from './model/index.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -322,6 +324,24 @@ app.post('/api/incidents/:id/investigate', (req, res) => {
   incidents.investigateNow(req.params.id)
     .then(() => res.json(incidents.snapshot()))
     .catch((err) => res.status(409).json({ error: err.message }));
+});
+
+/**
+ * Draft a code fix for a diagnosed CODE-BUG incident, for a human to review.
+ * Never applied, committed or pushed (see suggest-fix.js). Queued behind any
+ * running investigation so it never competes with a diagnosis for the model.
+ */
+app.post('/api/incidents/:id/suggest-fix', (req, res) => {
+  const snap = incidents.snapshot();
+  const incident = [snap.current, ...(snap.history ?? [])].find((i) => i && i.id === req.params.id) ?? null;
+  runExclusive(() => suggestFix(incident, {
+    fetchLogs: (args) => runTool('fetch_logs', args),
+    client: createModelClient(),
+    git,
+    repoRoot: REPO_ROOT,
+  }))
+    .then((r) => res.status(r.status === 'refused' ? 409 : 200).json(r))
+    .catch((err) => res.status(500).json({ status: 'error', error: err.message }));
 });
 
 /** Recent infra/k8s changes (deploy history) with ArgoCD deploy times. */

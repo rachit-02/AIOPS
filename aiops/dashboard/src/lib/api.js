@@ -34,6 +34,14 @@ export async function investigateIncident(id) {
   return body;
 }
 
+/** Ask Kira to DRAFT a code fix for a code-bug incident (never applied). */
+export async function suggestFix(id) {
+  const res = await fetch(`/api/incidents/${encodeURIComponent(id)}/suggest-fix`, { method: 'POST' });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok && res.status !== 409) throw new Error(body.error || `suggest-fix: ${res.status}`);
+  return body;
+}
+
 /** What rolling back <sha> would revert, and whether it is allowed. */
 export async function previewRollback(sha) {
   const res = await fetch(`/api/rollback/${encodeURIComponent(sha)}`);

@@ -148,6 +148,57 @@ results are kept: the original `.md`/`.csv` as produced, and
 checks but is flagged: one sentence of its blast radius calls `order` the
 origin.
 
+## v1 vs v2 (2026-11-30)
+
+v2 = Kira after the general fixes (latency baseline, category consistency
+check, evidence-based blast radius, model retry). Same 7 scenarios, same
+question, same scorer, 5 runs each. v1 is the corrected (re-scored) run.
+Results: [`kira-eval-v2-2026-11-30-1714.md`](kira-eval-v2-2026-11-30-1714.md)
+/ `.csv` vs [`kira-eval-2026-11-27-2054-rescored.md`](kira-eval-2026-11-27-2054-rescored.md) / `.csv`.
+
+| Scenario | v1 correct | v2 correct | v1 → v2 mean time to diagnosis | v1 / v2 time to visible |
+|---|---|---|---|---|
+| HEALTHY | 5/5 | 5/5 | 73 → 74 s | — (no fault) |
+| F1 order code bug | 4/5 | 5/5 | 76 → 80 s | 54 / 49 s |
+| F2 product latency | 0/5 | 3/5 | 61 → 105 s | 56 / 56 s |
+| F3 user crash loop | 4/5 | 5/5 | 71 → 102 s | 26 / 37 s |
+| F4 auth OOM | 3/5 | 5/5 | 57 → 59 s | 87 / 87 s |
+| F5 orders bad config | 5/5 | 5/5 | 74 → 73 s | 26 / 16 s |
+| F6 gateway bad deploy | 5/5 | 5/5 | 63 → 72 s | 16 / 9 s |
+| **Overall** | **26/35 (74%)** | **33/35 (94%)** | **68 → 81 s** (median 68 → 71 s) | |
+
+"Time to visible" is how long after the arming commit the fault showed up in
+telemetry: it depends on the fault, not on Kira. "Time to diagnosis" is from
+the question to Kira's final answer.
+
+**95% Wilson score intervals:** v1 26/35 = 74% [58%, 86%]; v2 33/35 = 94%
+[81%, 98%]. The intervals overlap, so the improvement is consistent with the
+per-fault fixes but is not statistically conclusive at this sample size. Per
+scenario (n = 5) the intervals are very wide: 5/5 is [57%, 100%], 3/5 is
+[23%, 88%].
+
+Remaining failures (v2): both are F2 (latency), on origin only - one answer
+did not name `product` as the root cause, one marked `order` as the origin.
+Category, evidence and blast radius passed in both.
+
+Diagnosis got slower on F2 (+44 s) and F3 (+31 s); overall mean +13 s. Not
+from extra tool calls (3 per run in both v1 and v2); the likely cause is v2's
+extra model round (consistency re-check / retry), not measured separately.
+
+**Caveats - read these before quoting the numbers:**
+
+- **n = 5 per scenario, 35 runs total.** One run moves a scenario by 20 pp.
+- **The fixes were designed after seeing v1's failures on these same faults.**
+  They are general rules (no fault-specific code), but v2 is not an
+  independent test set; a held-out set of new faults would be.
+- **The harness changed too.** v2 uses a stricter recovery check between runs
+  (p95 < 2 s, no error logs, no open incident), so runs start from a cleaner
+  state. Part of the gain may come from that rather than from Kira.
+- **One v1 failure was infrastructure, not reasoning:** F1 run 4 got no answer
+  (Ollama CUDA out of memory). v2's model retry covers that case.
+- Same model (`qwen2.5:7b`, local), same machine; the seeded faults are known
+  to the author.
+
 ## Known limits of the method
 
 - Pattern-based scoring can be fooled by an answer that names the right

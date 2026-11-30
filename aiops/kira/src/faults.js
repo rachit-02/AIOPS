@@ -50,8 +50,8 @@ export const faultLabel = (id) => {
   return f ? `${f.id} ${f.service} ${f.name.toLowerCase()}` : 'none';
 };
 
-const git = (args, opts = {}) => exec('git', args, { cwd: REPO_ROOT, maxBuffer: 8 << 20, ...opts });
-const kubectl = (args) => exec('kubectl', ['--context', config.kubeContext, ...args], { maxBuffer: 4 << 20 });
+export const git = (args, opts = {}) => exec('git', args, { cwd: REPO_ROOT, maxBuffer: 8 << 20, ...opts });
+export const kubectl = (args) => exec('kubectl', ['--context', config.kubeContext, ...args], { maxBuffer: 4 << 20 });
 
 /** The fault id an annotated YAML text declares ('none' if it declares none). */
 export function faultIdInText(text) {
@@ -86,7 +86,7 @@ export async function activeFaultInGit() {
  * stale clone routine). Never force. --autostash so unrelated local edits in
  * the working tree cannot block it.
  */
-async function pushWithRebase(onStage) {
+export async function pushWithRebase(onStage) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       await git(['push', '-q', 'origin', 'HEAD:main']);
@@ -106,6 +106,27 @@ async function pushWithRebase(onStage) {
 let busy = false;
 
 /**
+ * One Git-changing operation at a time across the whole server - arming,
+ * disarming and rollbacks all commit to main. Taken and released
+ * synchronously around the async work.
+ */
+export function withRepoLock(what, fn) {
+  if (busy) return Promise.reject(new Error(`another change is already in progress (${what} refused)`));
+  busy = true;
+  return Promise.resolve().then(fn).finally(() => {
+    busy = false;
+  });
+}
+
+/** Ask ArgoCD to sync now rather than wait out its ~3 minute poll. */
+export function nudgeArgo() {
+  return kubectl([
+    '-n', 'argocd', 'patch', 'app', 'aiops-dev', '--type', 'merge',
+    '-p', '{"operation":{"sync":{"revision":"main"}}}',
+  ]).catch(() => {});
+}
+
+/**
  * Arm `id` ('F1'..'F6') or disarm ('none'). Commits ONLY the live fault file
  * (pathspec commit, so nothing else staged can ride along), pushes, nudges
  * ArgoCD, and waits until the cluster's namespace annotation says `id`.
@@ -114,12 +135,7 @@ let busy = false;
  */
 export function setFault(id, onStage = () => {}) {
   if (id !== 'none' && !faultById(id)) return Promise.reject(new Error(`unknown fault "${id}"`));
-  if (busy) return Promise.reject(new Error('another fault change is already in progress'));
-  // Taken and released synchronously around the async work: one change at a time.
-  busy = true;
-  return applyFault(id, onStage).finally(() => {
-    busy = false;
-  });
+  return withRepoLock(id === 'none' ? 'disarm' : `arm ${id}`, () => applyFault(id, onStage));
 }
 
 /**

@@ -88,7 +88,7 @@ function PodHealth({ pods }) {
   );
 }
 
-export default function CenterPanel({ svc, system, detail, history, pipelineStage, incidents, onInvestigateIncident }) {
+export default function CenterPanel({ svc, system, detail, history, pipelineStage, incidents, onInvestigateIncident, onRollback }) {
   if (!svc) return null;
 
   const errText = `${svc.errorRatePercent.toFixed(svc.errorRatePercent >= 10 ? 1 : 2)}%`;
@@ -98,7 +98,7 @@ export default function CenterPanel({ svc, system, detail, history, pipelineStag
   return (
     <div className="overflow-y-auto px-[22px] pt-5 pb-2" style={{ background: 'var(--bg-panel)' }}>
       {/* Appears on its own when an alert fires - see src/incidents.js in Kira. */}
-      {incidents?.current && <IncidentCard incident={incidents.current} onInvestigate={onInvestigateIncident} />}
+      {incidents?.current && <IncidentCard incident={incidents.current} onInvestigate={onInvestigateIncident} onRollback={onRollback} />}
       <div className="mb-4 flex flex-wrap items-baseline gap-[10px]">
         <h2 className="m-0 font-bold" style={{ fontSize: 19 }}>
           {svc.name}

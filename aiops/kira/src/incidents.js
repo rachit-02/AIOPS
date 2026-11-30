@@ -58,6 +58,7 @@ const secs = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 10
 export function createIncidentManager({
   fetchAlerts,
   runInvestigation,
+  correlate = null,
   onChange = () => {},
   now = () => Date.now(),
   resolveAfterMs = 60_000,
@@ -131,6 +132,10 @@ export function createIncidentManager({
     investigating = false;
     save();
   }
+  function setCorrelation(incident, correlation, error) {
+    incident.change_correlation = error ? { error: String(error.message).slice(0, 200) } : correlation;
+    save();
+  }
   function recordPoll(alerts, error) {
     detector.last_error = error ? String(error.message).slice(0, 200) : null;
     detector.firing = (alerts ?? []).map((a) => `${a.alertname}${a.service ? `/${a.service}` : ''}`);
@@ -182,6 +187,11 @@ export function createIncidentManager({
         } else {
           open = { id: `INC-${String(nextId++).padStart(4, '0')}`, status: 'detected', detected_at: iso(now()), alerts: [] };
           history.push(open);
+          if (correlate) {
+            // Which recent change most likely triggered it (src/changes.js).
+            const inc = open;
+            Promise.resolve().then(() => correlate(inc)).then((c) => setCorrelation(inc, c, null), (e) => setCorrelation(inc, null, e));
+          }
         }
       }
       attach(open, alerts);

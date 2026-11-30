@@ -5,7 +5,8 @@ import CenterPanel from './components/CenterPanel.jsx';
 import KiraPanel from './components/KiraPanel.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import Toasts from './components/Toasts.jsx';
-import { getSystem, getServiceDetail, getIncidentHistory, getFaults, setFault, getIncidents, investigateIncident } from './lib/api.js';
+import { getSystem, getServiceDetail, getIncidentHistory, getFaults, setFault, getIncidents, investigateIncident, rollbackChange } from './lib/api.js';
+import RollbackDialog from './components/RollbackDialog.jsx';
 
 const POLL_MS = 5000;
 
@@ -14,6 +15,7 @@ export default function App() {
   const [detail, setDetail] = useState(null);
   const [history, setHistory] = useState([]);
   const [incidents, setIncidents] = useState({ current: null, history: [] });
+  const [rollbackSha, setRollbackSha] = useState(null);
   const prevAutoIncident = useRef(undefined);
   const [selected, setSelected] = useState('order');
   const [error, setError] = useState(null);
@@ -86,6 +88,33 @@ export default function App() {
       setError(err.message);
     }
   }, [pushToast]);
+
+  // Human-approved rollback: the dialog shows the preview; this runs only on confirm.
+  const confirmRollback = useCallback(
+    async (sha) => {
+      if (incidentBusy) return;
+      setIncidentBusy(true);
+      setPipelineStage('local');
+      try {
+        let failed = null;
+        await rollbackChange(sha, (event, data) => {
+          if (event === 'stage') setPipelineStage(data.stage);
+          else if (event === 'error') failed = data.message;
+        });
+        if (failed) pushToast(`Rollback failed: ${failed}`, true);
+        else pushToast(`Rolled back ${sha.slice(0, 7)} - ArgoCD is applying the revert`, false);
+        await refresh();
+        await getIncidentHistory().then(setHistory).catch(() => {});
+      } catch (err) {
+        pushToast(`Rollback failed: ${err.message}`, true);
+      } finally {
+        setIncidentBusy(false);
+        setRollbackSha(null);
+        setTimeout(() => setPipelineStage(null), 2500);
+      }
+    },
+    [incidentBusy, pushToast, refresh],
+  );
 
   const onInvestigateIncident = useCallback(
     async (id) => {
@@ -249,6 +278,7 @@ export default function App() {
               incidentActive={system.incident?.active}
               incidents={incidents}
               onInvestigateIncident={onInvestigateIncident}
+              onRollback={setRollbackSha}
             />
           </>
         ) : (
@@ -273,6 +303,10 @@ export default function App() {
         incidentBusy={incidentBusy}
         actions={actions}
       />
+
+      {rollbackSha && (
+        <RollbackDialog sha={rollbackSha} busy={incidentBusy} onConfirm={confirmRollback} onClose={() => setRollbackSha(null)} />
+      )}
 
       <Toasts toasts={toasts} onDismiss={dismissToast} />
     </>

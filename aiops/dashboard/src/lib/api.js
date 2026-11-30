@@ -34,6 +34,18 @@ export async function investigateIncident(id) {
   return body;
 }
 
+/** What rolling back <sha> would revert, and whether it is allowed. */
+export async function previewRollback(sha) {
+  const res = await fetch(`/api/rollback/${encodeURIComponent(sha)}`);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `preview: ${res.status}`);
+  return body;
+}
+
+/** Human-approved rollback (git revert + push + ArgoCD), streamed as stages. */
+export const rollbackChange = (sha, onEvent, opts) =>
+  streamPost(`/api/rollback/${encodeURIComponent(sha)}`, {}, onEvent, opts);
+
 export async function getIncidentHistory() {
   const res = await fetch('/api/incident/history');
   if (!res.ok) throw new Error(`history: ${res.status}`);

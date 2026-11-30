@@ -48,7 +48,38 @@ function Timeline({ incident }) {
   );
 }
 
-export function IncidentCard({ incident, onInvestigate, busy }) {
+function Correlation({ c, onRollback }) {
+  if (!c) return <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>Checking recent deploys…</div>;
+  if (c.error) return <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-faint)' }}>Deploy history unavailable: {c.error}</div>;
+  if (!c.likely) {
+    return (
+      <div className="mono" style={{ fontSize: 12 }}>
+        <b>Likely triggering change:</b> none — {c.note}.
+      </div>
+    );
+  }
+  const l = c.likely;
+  return (
+    <div className="mono" style={{ fontSize: 12 }}>
+      <b>Likely triggering change:</b> <code>{l.short}</code> {l.subject}
+      <div style={{ color: 'var(--text-dim)' }}>
+        deployed {dur(c.gap_s)} before the first alert
+        {c.matched_service ? <> · touches {c.matched_service}, which is alerting</> : null}
+      </div>
+      <pre className="mono" style={{ fontSize: 11, whiteSpace: 'pre-wrap', margin: '6px 0', color: 'var(--text-dim)' }}>
+        {l.diff.lines.slice(0, 6).join('\n')}
+        {l.diff.lines.length > 6 || l.diff.truncated ? '\n…' : ''}
+      </pre>
+      {c.rollback?.allowed ? (
+        <button className="btn btn-danger" onClick={() => onRollback(l.sha)}>Roll back {l.short}…</button>
+      ) : (
+        <span style={{ color: 'var(--text-faint)' }}>Rollback not offered: {c.rollback?.reason}</span>
+      )}
+    </div>
+  );
+}
+
+export function IncidentCard({ incident, onInvestigate, onRollback, busy }) {
   const [open, setOpen] = useState(true);
   if (!incident) return null;
   const severity = incident.status === 'resolved' ? 'ok' : 'crit';
@@ -87,6 +118,10 @@ export function IncidentCard({ incident, onInvestigate, busy }) {
           </li>
         ))}
       </ul>
+
+      <div className="mt-[10px]" style={{ borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+        <Correlation c={incident.change_correlation} onRollback={onRollback} />
+      </div>
 
       {incident.investigation_error && (
         <p className="mono" role="alert" style={{ fontSize: 12, color: 'var(--signal-crit)' }}>

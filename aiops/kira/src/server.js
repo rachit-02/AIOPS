@@ -18,6 +18,7 @@ import { latencySeries, errorRateSeries } from './dashboard-queries.js';
 import { investigate } from './agent.js';
 import { FAULTS, faultById, faultLabel, activeFaultInCluster, activeFaultInGit, faultHistory, setFault } from './faults.js';
 import { createIncidentManager, fetchPrometheusAlerts } from './incidents.js';
+import { correlateIncident, recentChanges, previewRollback, rollback } from './changes.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -38,6 +39,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const incidents = createIncidentManager({
   fetchAlerts: () => fetchPrometheusAlerts(config.prometheusUrl),
   runInvestigation: (question) => runExclusive(() => investigate(question, { verbose: false })),
+  correlate: correlateIncident,
   autoInvestigate: process.env.KIRA_AUTO_INVESTIGATE !== '0',
   historyFile: join(HERE, '..', 'incidents', 'history.json'),
 });
@@ -320,6 +322,30 @@ app.post('/api/incidents/:id/investigate', (req, res) => {
   incidents.investigateNow(req.params.id)
     .then(() => res.json(incidents.snapshot()))
     .catch((err) => res.status(409).json({ error: err.message }));
+});
+
+/** Recent infra/k8s changes (deploy history) with ArgoCD deploy times. */
+app.get('/api/changes', asyncRoute(async (req, res) => {
+  res.json({ changes: await recentChanges({ minutes: Math.min(Number(req.query.minutes) || 90, 1440) }) });
+}));
+
+/** Exactly what rolling back <sha> would revert, and whether it is allowed. */
+app.get('/api/rollback/:sha', asyncRoute(async (req, res) => {
+  res.json(await previewRollback(req.params.sha));
+}));
+
+/**
+ * Human-approved rollback: git revert (a new commit), push, ArgoCD sync.
+ * Streamed as pipeline stages. The dashboard only calls this after the person
+ * confirmed the preview; Kira never calls it.
+ */
+app.post('/api/rollback/:sha', (req, res) => {
+  const stream = sse(res);
+  stream.send('stage', { stage: 'start', detail: `Rolling back ${String(req.params.sha).slice(0, 7)}` });
+  rollback(req.params.sha, (stage, detail) => stream.send('stage', { stage, detail }))
+    .then((r) => stream.send('done', r))
+    .catch((err) => stream.send('error', { message: err.message }))
+    .finally(() => stream.end());
 });
 
 app.listen(PORT, () => {

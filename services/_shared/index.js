@@ -20,7 +20,7 @@ import { randomUUID } from 'node:crypto';
 
 // Re-exported so services use the *same* express instance as the shared code.
 // Two copies of express in one process is legal but confusing to debug.
-export { express };
+export { express, client };
 
 // Paths that are infrastructure chatter, not user traffic. Excluding them keeps
 // request-rate / error-rate graphs honest (k8s probes hit /health every few

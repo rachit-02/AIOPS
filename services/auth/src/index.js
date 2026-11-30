@@ -38,17 +38,25 @@ app.post('/auth/register', ah(async (req, res) => {
 app.post('/auth/login', ah(async (req, res) => {
   const { email, password } = req.body ?? {};
   if (!email || !password) return res.status(400).json({ error: 'email and password required' });
-  const { rows } = await pool.query('SELECT password_hash, user_id FROM credentials WHERE email = $1', [
-    email.toLowerCase(),
-  ]);
+  // Fail-soft before the Arbor+ migration (no role column yet): undefined_column
+  // (42703) falls back to the old query, so login never breaks on deploy order.
+  const byEmail = [email.toLowerCase()];
+  const { rows } = await pool
+    .query('SELECT password_hash, user_id, role FROM credentials WHERE email = $1', byEmail)
+    .catch((err) => {
+      if (err.code !== '42703') throw err;
+      return pool.query('SELECT password_hash, user_id FROM credentials WHERE email = $1', byEmail);
+    });
   // Same error for "no such user" and "wrong password": don't reveal which emails exist.
   const ok = rows[0] && (await bcrypt.compare(password, rows[0].password_hash));
   if (!ok) {
     res.locals.error = 'invalid_credentials'; // lands in the access log for diagnosis
     return res.status(401).json({ error: 'invalid credentials' });
   }
-  const token = jwt.sign({ sub: String(rows[0].user_id) }, JWT_SECRET, { expiresIn: '1h' });
-  res.json({ token, token_type: 'Bearer', expires_in: 3600 });
+  // The role rides in the token; the GATEWAY enforces it on /api/admin/*.
+  const role = rows[0].role === 'admin' ? 'admin' : 'customer';
+  const token = jwt.sign({ sub: String(rows[0].user_id), role }, JWT_SECRET, { expiresIn: '1h' });
+  res.json({ token, token_type: 'Bearer', expires_in: 3600, role });
 }));
 
 start();

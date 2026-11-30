@@ -57,22 +57,22 @@ patches:
 images:
 - name: aiops/auth
   newName: ghcr.io/rachit-02/aiops-auth
-  newTag: 05056ce
+  newTag: 1fb81ac
 - name: aiops/frontend
   newName: ghcr.io/rachit-02/aiops-frontend
-  newTag: 05056ce
+  newTag: 1fb81ac
 - name: aiops/gateway
   newName: ghcr.io/rachit-02/aiops-gateway
-  newTag: 05056ce
+  newTag: 1fb81ac
 - name: aiops/order
   newName: ghcr.io/rachit-02/aiops-order
-  newTag: 05056ce
+  newTag: 1fb81ac
 - name: aiops/orders
   newName: ghcr.io/rachit-02/aiops-orders
-  newTag: 05056ce
+  newTag: 1fb81ac
 - name: aiops/product
   newName: ghcr.io/rachit-02/aiops-product
-  newTag: 05056ce
+  newTag: 1fb81ac
 - name: aiops/user
   newName: ghcr.io/rachit-02/aiops-user
-  newTag: 05056ce
+  newTag: 1fb81ac

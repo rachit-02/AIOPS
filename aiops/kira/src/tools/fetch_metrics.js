@@ -66,7 +66,12 @@ export function latencyAnomaly({ current = {}, recent = {}, baseline = {}, reque
   if (worst('p95') >= LATENCY_P95_S) { reasons.push(`p95 ${ms(worst('p95'))} >= ${ms(LATENCY_P95_S)}`); strong = true; }
 
   if (requests >= LATENCY_MIN_REQUESTS) {
-    for (const q of ['p50', 'p95', 'p99']) {
+    // p50 and p95 only. p99 is reported but never decides on its own: at the
+    // ~1 req/s these services see, p99 over a few minutes rests on one or two
+    // requests. Observed in the v2 evaluation on a HEALTHY system: frontend
+    // p99 347 ms vs a 46 ms baseline (x7.5) was flagged, and the model then
+    // invented a latency incident. p50/p95 were within normal range.
+    for (const q of ['p50', 'p95']) {
       const c = worst(q);
       const b = fin(baseline[q]);
       if (!Number.isFinite(b) || b <= 0) continue;

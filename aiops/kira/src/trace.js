@@ -17,7 +17,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const TRACE_DIR = join(HERE, '..', 'traces');
+// Overridable (KIRA_TRACE_DIR) so the test suite writes its traces to a temp dir,
+// not next to the real investigation traces.
+const traceDir = () => process.env.KIRA_TRACE_DIR || join(HERE, '..', 'traces');
 
 // Per-provider token price, supplied by the model client. Local inference is
 // {input: 0, output: 0}, which is reported as "free" rather than "$0.0000" so
@@ -191,6 +193,7 @@ export class Trace {
         `out ${this.usage.output_tokens.toLocaleString()}   ${c.dim}${costLabel}${c.reset}`,
     );
 
+    const TRACE_DIR = traceDir();
     mkdirSync(TRACE_DIR, { recursive: true });
     const file = join(TRACE_DIR, `${this.startedAt.toISOString().replace(/[:.]/g, '-')}.json`);
     writeFileSync(

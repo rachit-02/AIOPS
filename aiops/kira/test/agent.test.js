@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 
 // Silence the live console trace (see Trace#out); the JSON trace is unaffected.
 process.env.KIRA_TRACE_QUIET = '1';
+// Test traces go to a temp dir, never next to real investigation traces.
+process.env.KIRA_TRACE_DIR = `${process.env.TEMP || process.env.TMPDIR || '/tmp'}/kira-test-traces`;
 import { investigate, enforceBlastRadius, callKey } from '../src/agent.js';
 
 // fetch_metrics shaped like the real tool: `order` erroring, `orders` clean.

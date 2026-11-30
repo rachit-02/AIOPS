@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 
 // Silence the live console trace (see Trace#out); the JSON trace is unaffected.
 process.env.KIRA_TRACE_QUIET = '1';
+// Test traces go to a temp dir, never next to real investigation traces.
+process.env.KIRA_TRACE_DIR = `${process.env.TEMP || process.env.TMPDIR || '/tmp'}/kira-test-traces`;
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { FAULTS, faultIdInText, REPO_ROOT, LIVE_FILE } from '../src/faults.js';

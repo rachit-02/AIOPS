@@ -16,6 +16,8 @@ import assert from 'node:assert/strict';
 
 // Silence the live console trace (see Trace#out); the JSON trace is unaffected.
 process.env.KIRA_TRACE_QUIET = '1';
+// Test traces go to a temp dir, never next to real investigation traces.
+process.env.KIRA_TRACE_DIR = `${process.env.TEMP || process.env.TMPDIR || '/tmp'}/kira-test-traces`;
 import { readFileSync } from 'node:fs';
 import { investigate, enforceBlastRadius, errorEvidence, noIncidentEvidence, weakSignalEvidence } from '../src/agent.js';
 import { decisiveEvidence, checkCategory } from '../src/consistency.js';
@@ -68,6 +70,21 @@ test('1: the last minute catches a fault that started inside a longer window', (
   });
   assert.equal(v.strength, 'strong');
   assert.ok(v.reasons.some((r) => /^p50 1210 ms >= 800 ms/.test(r)));
+});
+
+test('1: v2 eval HEALTHY run 3 - a noisy p99 alone (frontend 347 ms vs 46 ms) is NOT an anomaly', () => {
+  // Real numbers from docs/evaluation/kira-eval-v2-2026-11-30-0840.csv, HEALTHY run 3
+  // (trace 2026-11-30T08-48-34-848Z): a healthy system, ~1.2 req/s.
+  const frontend = latencyAnomaly({
+    current: { p50: 0.0089, p95: 0.0362, p99: 0.3469 }, recent: { p50: 0.0099, p95: 0.0488 },
+    baseline: { p50: 0.0074, p95: 0.0224, p99: 0.0464 }, requests: 1.17 * 300,
+  });
+  assert.equal(frontend, null);
+  const order = latencyAnomaly({
+    current: { p50: 0.0049, p95: 0.0477, p99: 0.1675 }, recent: { p50: 0.0045, p95: 0.0444 },
+    baseline: { p50: 0.0084, p95: 0.0235, p99: 0.0247 }, requests: 0.193 * 300,
+  });
+  assert.equal(order, null);
 });
 
 test('1: steady slow-but-normal service (bcrypt auth ~375 ms) is NOT an anomaly', () => {

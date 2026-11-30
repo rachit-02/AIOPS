@@ -31,38 +31,72 @@ the line says what to do. Re-check any time with `scripts\preflight.ps1`
 (read-only). After a laptop reboot allow 2–3 minutes for pods; the script
 waits, and deletes a crash-looping monitoring pod once if needed.
 
-Tabs it opens, in this order: **Storefront** :8090 · **ArgoCD** :8091 ·
-**Grafana** :3031 · **Dashboard** :5173. Also open the GitHub Actions page.
+It opens **ArgoCD** :8091 · **Grafana** :3031 · **Dashboard** :5173 and then
+**Arbor** :8090 LAST, so Arbor is the tab in front when you start. Also open
+the GitHub Actions page and README.md (for the diagram) in a spare tab.
 
-## The script
+**T-5 min, on Arbor:** make sure the guest session already has at least one
+order (place one with the 4242 card) so Order history has something to lose
+when F5 is armed. In the dashboard, check the fault picker says **none armed**
+and no incident card is open.
 
-| Time | Beat | Who clicks what | What the panel should see |
+## Measured timings (F5, 2026-12-01, on main)
+
+Everything below is planned around these numbers, measured end to end with
+traffic running:
+
+| From arming F5 | What happens |
+|---|---|
+| +9 s | Arbor's Order history call fails (gateway 502: the new `orders` pod can't reach its database) |
+| ~+55 s | `AiopsPodNotReady` (orders) goes **pending** in Prometheus |
+| ~+175 s | it **fires** (2 min `for:`) |
+| **~+3.5 min** | Kira opens the incident **by itself** (toast + incident card) |
+| **~+5 min** | Kira's diagnosis is done (~90 s): `orders` / **bad-config**, citing `getaddrinfo ENOTFOUND postgres-replica…` from the logs |
+| Disarm +16 s | Order history works again on Arbor |
+| Disarm +~2 min | the incident closes itself (resolved) |
+
+So after arming there are **~5 minutes to fill** before Kira's answer — the
+script puts the architecture, the live GitOps commit and Grafana there.
+
+## The script — starts on Arbor (~12 min)
+
+One person drives the laptop (**Driver**); one talks (**Speaker**). If you are
+alone, you are both — the "say" column is what you say while clicking.
+
+| Time | Beat | Driver clicks | Speaker says / panel sees |
 |---|---|---|---|
-| 0:00–1:00 | **Pitch** | — | One sentence: a system that deploys itself through GitOps, watches itself through three independent signals, and an AI that detects, diagnoses and correlates incidents — while a human keeps every change. |
-| 1:00–2:30 | **Architecture** | README diagrams (delivery, request path, AIOps loop) | CI stops at a Git commit; ArgoCD pulls; three signals; Kira reads, never writes. |
-| 2:30 | **Arm F1 now** (this is the live GitOps change) | Dashboard → fault picker **F1 · order · Code bug** → **Arm F1** | Pipeline stages light: commit → push → ArgoCD → rollout. Point at the new commit in ArgoCD (Refresh if it lags). |
-| 2:30–4:00 | **Storefront** | Storefront: add an item, WELCOME10, USD/INR, checkout with the approving card → order confirmed; decline card → **402** with the template-labelled assistant | Real backend responses; idempotent checkout; one exit on confirmation. |
-| 4:00–5:00 | **Three signals** | Grafana "AIOps — Three Signals"; dashboard service rail | Error rate on `order` rising; **Firing AIOps alerts** panel; red annotation lines. |
-| 5:00–7:00 | **Incident — no button** | Dashboard: the **incident card appears on its own** (toast). Expand Kira's diagnosis. | Timeline detected → investigating → diagnosed with times; `order` / code-bug / `line1` TypeError; blast radius; "Likely triggering change: <F1 commit> deployed N s before the first alert". |
-| 7:00 | **Arm F6** (replaces F1) | Fault picker **F6 · gateway · Bad deploy** → **Switch to F6** | New commit; a new gateway pod goes ImagePullBackOff while the old one keeps serving. |
-| 7:00–9:00 | **Evaluation results** (while F6 develops) | docs/evaluation: v1 (54% → 74% after the scorer fix) and v2 when available | Method: 4 automatic checks, failures kept. |
-| 9:00–10:30 | **Rollback, human-approved** | Incident card (F6): "Likely triggering change: <F6 commit>" → **Roll back <sha>…** → read the diff aloud → **Revert** | A `revert:` commit (no reset, no force-push) → ArgoCD → recovery; alert clears, incident → resolved. |
-| 10:30–12:00 | **Honest limits** | README "Known limitations" | 7B local model is less reliable than a frontier model; seeded faults are known to the author; rollback is limited to infra/k8s commits; dev secrets are placeholders (docs/security.md). |
+| 0:00–2:00 | **1. Arbor, as a customer** | Arbor: browse a category, search "linen", open a product, add 2 items, cart → apply **WELCOME10**, toggle **USD/INR**, checkout → **Use approving test card** (4242) → order confirmed → 📦 **Order history** | "This is a normal shop. Prices, the discount and the payment decision all come from the backend — the browser only sends a promo *code*. The confirmation is read back from a separate read-only service." Optional 15 s: decline card → **402** with the labelled explanation. |
+| 2:00–2:45 | **2. Pitch** | stay on Arbor | "Behind this shop are 7 services on Kubernetes that deploy themselves through Git, watch themselves through three independent signals, and an AI operator, Kira, that detects and diagnoses incidents on its own — while every change stays a human decision." |
+| 2:45 | **3. Break it — arm F5** | Dashboard → fault picker **F5 · orders · Bad config** → **Arm F5** | "I'm not killing a pod by hand. I'm pushing a bad config through the same GitOps path a real change takes." Pipeline stages light up: commit → push → ArgoCD → rollout. |
+| 3:00–3:30 | **3. …as the customer sees it** | Arbor tab → 📦 **Order history** (close and reopen to refresh) | The customer's orders are gone: today main shows **"No orders yet."** — a *silent* failure, which is the worst kind (say so). After Arbor+ merges: "We can't load your orders right now — our team has been alerted." and the **System status** badge turns amber. Checkout and browsing still work: a partial outage. |
+| 3:30–5:00 | **6. While it develops: architecture + the live GitOps push** | README Mermaid diagram → ArgoCD tab → aiops-dev: the **F5 commit** just synced; GitHub: the commit in the history; Actions: last CI run (lint, tests, gitleaks, Trivy, SBOM) | "CI builds, tests and scans images, then stops at a Git commit. ArgoCD pulls from Git — the cluster is never pushed to. The fault you just saw was an **infra-only** commit: no build, applied in seconds." |
+| 5:00–6:15 | **7. Three signals in Grafana** | Grafana "AIOps — Three Signals" (top to bottom): **Signal 1 Pod health** → *Replicas ready / desired*: orders **0/1**; **Signal 2 Metrics** → *Error rate*: gateway/frontend 5xx (the 502s); **Signal 3 Logs** → *Error logs — the evidence*: orders `readiness_check_failed … ENOTFOUND postgres-replica`; then back to the top: **Firing AIOps alerts** shows AiopsPodNotReady (orders) once it fires, ~3 min after arming | "Metrics say *something* is wrong (502s at the gateway). Health says *where* (orders not Ready). Logs say *why* (it can't resolve its database host). No single signal tells the whole story." |
+| ~6:15 | **4. Incident — nobody pressed a button** | Dashboard: the **toast** and the **incident card** appear on their own | "Prometheus fired an alert; Kira picked it up and started investigating by itself." Timeline: detected → investigating. |
+| 6:15–7:45 | **4. Kira** (her answer lands ~7:45) | Expand the incident card while it works: live tool calls (fetch_metrics, fetch_logs, fetch_health) | Words while waiting: "A 7-billion-parameter model running locally on this laptop — no cloud, no API keys. She has three read-only tools. She can't change anything." When it lands: Root cause **orders / bad-config**, the `ENOTFOUND postgres-replica` evidence, blast radius gateway + frontend, "Likely triggering change: <F5 commit>". |
+| 7:45–8:15 | **5. Fix — Disarm** | Dashboard → **Disarm** | "A human decides. The fix is another Git commit." |
+| 8:15–8:45 | **5. Recovery on Arbor** | Arbor → 📦 Order history (reopen) | Orders are back (~15 s after disarm). Badge back to green after Arbor+. The incident card moves to **resolved** by itself ~2 min later — mention, don't wait. |
+| 8:45–10:15 | **8. Does Kira actually work?** | docs/evaluation/README.md → "v1 vs v2" | "7 scenarios × 5 runs, four automatic checks, failures kept. v1 **74%** (26/35) → v2 **94%** (33/35). Honest caveats: n = 5 per scenario, the intervals overlap (58–86% vs 81–98%), and the fixes were designed after seeing v1's failures." |
+| 10:15–11:30 | **9. Limits** | README "Known limitations" | Local 7B model is less reliable than a frontier model; seeded faults are known to the author; rollback is limited to infra/k8s commits; dev secrets are placeholders (docs/security.md); detection takes ~3.5 min because alerts wait out a `for:` window to avoid false alarms. |
+| 11:30–12:00 | Close | — | "Detect, diagnose, explain — and a human keeps every change." |
 
-**Timings that matter:** a fault is visible 30–90 s after arming. Alerts have
-`for:` durations (1–2 min), so an incident opens ~1.5–3 min after arming, and
-Kira's diagnosis takes ~1–2 min more. That is why F1 is armed at 2:30 and F6
-at 7:00 — the waits happen while you are talking.
+**Spare (only if time or asked): F6 rollback.** Fault picker **F6 · gateway ·
+Bad deploy** → incident in ~1.5–2 min → incident card "Likely triggering
+change: <F6 commit>" → **Roll back** → read the diff aloud → **Revert** → a
+`revert:` commit, ArgoCD syncs, the gateway is back in ~1 min, the incident
+resolves itself. Disarm F5 first (one fault at a time).
 
 ## Fallbacks
 
 | If… | Do this |
 |---|---|
-| The incident card does not appear by ~6:30 | Use the Kira panel's manual **Investigate** (same agent, asked by hand). Check `scripts\preflight.ps1` → "Kira server" and the Grafana alerts panel. |
-| Kira is slow / errors | It retries a failed model call once by itself. If Ollama is down: start the Ollama app; the diagnosis is still in the last trace (`aiops\kira\traces\`). |
+| Order history still works at 3:15 | Close and reopen it (it reads on open). The pod restart takes ~10 s; ArgoCD may lag — ArgoCD tab → **Refresh**. |
+| The incident card has not appeared by ~7:00 | Grafana alerts panel: is AiopsPodNotReady firing? If yes, use the dashboard Kira panel's manual **Investigate** ("Why can't customers see their orders?") — same agent, asked by hand. Check `scripts\preflight.ps1` → "Kira server". |
+| Kira is slow / errors | She retries a failed model call once by herself. Keep talking (segment 8 can move earlier). If Ollama is down: start the Ollama app; the last diagnosis is in `aiops\kira\traces\`. |
+| Kira's answer is wrong | Say so — that's what the evaluation measures (94%, not 100%). Point at the evidence she cited and what the right answer is. |
 | ArgoCD does not pick up a commit | ArgoCD UI → aiops-dev → **Refresh (hard)**. The dashboard already nudges a sync. |
-| Rollback is refused | The dialog says why (not on main, staged changes, not an infra/k8s commit, not clean). Use **Disarm** — same outcome for a seeded fault. |
-| Storefront 5xx right after startup | Pods are still settling: wait 1 min, re-run preflight. |
+| Disarm doesn't bring orders back in 30 s | ArgoCD → Refresh; the orders pod rolls (~15 s). `scripts\preflight.ps1` shows which pod is not Ready. |
+| Rollback (spare) is refused | The dialog says why (not on main, staged changes, not an infra/k8s commit, not clean). Use **Disarm** — same outcome for a seeded fault. |
+| Arbor 5xx right after startup | Pods are still settling: wait 1 min, re-run preflight. |
 | Anything stuck before the demo | `scripts\stop-demo.ps1`, then `scripts\start-demo.ps1` again. |
 
 **After the demo:** Disarm any armed fault (dashboard), then

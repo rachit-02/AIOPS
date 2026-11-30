@@ -1,33 +1,122 @@
 {
   "uid": "aiops-three-signals",
   "title": "AIOps — Three Signals",
-  "tags": ["aiops"],
+  "tags": [
+    "aiops"
+  ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "10s",
-  "time": { "from": "now-30m", "to": "now" },
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
   "templating": {
     "list": [
       {
         "name": "service",
         "label": "Service",
         "type": "query",
-        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
         "query": "label_values(http_requests_total{namespace=\"aiops-dev\"}, job)",
         "refresh": 2,
         "includeAll": true,
         "multi": true,
-        "current": { "text": "All", "value": "$__all" }
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
       }
     ]
   },
   "panels": [
     {
+      "id": 400,
+      "type": "row",
+      "title": "ALERTS — what Prometheus is firing (Kira opens an incident from these)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Firing AIOps alerts",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 1
+      },
+      "description": "Rules: infra/k8s/base/monitoring/alerts.yaml (applied by ArgoCD). Empty = nothing firing.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (alertname, service, category, severity) (ALERTS{alertname=~\"Aiops.*\", alertstate=\"firing\"})",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            },
+            "indexByName": {
+              "alertname": 0,
+              "service": 1,
+              "category": 2,
+              "severity": 3
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No alerts firing",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
       "id": 100,
       "type": "row",
       "title": "SIGNAL 1 — POD HEALTH  (Kubernetes API, via kube-state-metrics)",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
       "collapsed": false
     },
     {
@@ -35,8 +124,16 @@
       "type": "stat",
       "title": "Replicas ready / desired",
       "description": "Source: the Kubernetes API. This is the signal that says 'the process is alive'. Note it stays green during the seeded-bug incident — which is exactly why it is never sufficient on its own.",
-      "gridPos": { "h": 5, "w": 12, "x": 0, "y": 1 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
           "refId": "A",
@@ -48,15 +145,25 @@
         "colorMode": "background",
         "graphMode": "none",
         "textMode": "value_and_name",
-        "reduceOptions": { "calcs": ["lastNotNull"] }
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
       },
       "fieldConfig": {
         "defaults": {
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": null },
-              { "color": "green", "value": 1 }
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
             ]
           }
         }
@@ -67,8 +174,16 @@
       "type": "timeseries",
       "title": "Container restarts (cumulative)",
       "description": "A rising line means CrashLoopBackOff or OOMKill. Flat during the seeded bug — the process never dies, it just returns 500s.",
-      "gridPos": { "h": 5, "w": 12, "x": 12, "y": 1 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
           "refId": "A",
@@ -76,21 +191,42 @@
           "legendFormat": "{{container}}"
         }
       ],
-      "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "lineWidth": 2 }, "min": 0 } }
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2
+          },
+          "min": 0
+        }
+      }
     },
     {
       "id": 200,
       "type": "row",
       "title": "SIGNAL 2 — METRICS  (Prometheus, scraped from each service's /metrics)",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
       "collapsed": false
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "Request rate",
-      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 7 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 13
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
           "refId": "A",
@@ -98,15 +234,28 @@
           "legendFormat": "{{job}}"
         }
       ],
-      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 } }
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        }
+      }
     },
     {
       "id": 4,
       "type": "timeseries",
       "title": "Error rate (% of requests returning 5xx)",
       "description": "The seeded bug shows here FIRST. Note it rises on order (origin) AND on gateway and frontend, which merely propagate the failure — distinguishing origin from collateral is the core diagnostic skill.",
-      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 7 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 13
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
           "refId": "A",
@@ -121,12 +270,25 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "orange", "value": 1 },
-              { "color": "red", "value": 5 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
             ]
           },
-          "custom": { "thresholdsStyle": { "mode": "dashed" } }
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
         }
       }
     },
@@ -134,8 +296,16 @@
       "id": 5,
       "type": "timeseries",
       "title": "Latency p95 / p99",
-      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 7 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 13
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "targets": [
         {
           "refId": "A",
@@ -148,13 +318,23 @@
           "legendFormat": "p99 {{job}}"
         }
       ],
-      "fieldConfig": { "defaults": { "unit": "s", "min": 0 } }
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        }
+      }
     },
     {
       "id": 300,
       "type": "row",
       "title": "SIGNAL 3 — LOGS  (Loki, shipped by Fluent Bit)",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
       "collapsed": false
     },
     {
@@ -162,8 +342,16 @@
       "type": "timeseries",
       "title": "Error log volume",
       "description": "Counts error-level lines. Correlating a spike here with the error-rate panel above, then reading the lines below, is the whole diagnostic loop.",
-      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 15 },
-      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 0,
+        "y": 21
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "targets": [
         {
           "refId": "A",
@@ -171,15 +359,27 @@
           "legendFormat": "{{kubernetes_container_name}}"
         }
       ],
-      "fieldConfig": { "defaults": { "min": 0 } }
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        }
+      }
     },
     {
       "id": 7,
       "type": "logs",
       "title": "Error logs — the evidence",
       "description": "Label names are FLATTENED by the Fluent Bit Loki output: kubernetes_namespace_name, not namespace. request_id is a FIELD not a label (unbounded cardinality), so it is filtered at query time with | json.",
-      "gridPos": { "h": 6, "w": 16, "x": 8, "y": 15 },
-      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": {
+        "h": 6,
+        "w": 16,
+        "x": 8,
+        "y": 21
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
       "targets": [
         {
           "refId": "A",
@@ -193,5 +393,35 @@
         "prettifyLogMessage": true
       }
     }
-  ]
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "AIOps alerts firing",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "expr": "ALERTS{alertname=~\"Aiops.*\", alertstate=\"firing\"}",
+        "step": "30s",
+        "titleFormat": "{{alertname}}",
+        "textFormat": "{{service}} - {{category}}",
+        "useValueForTime": false
+      }
+    ]
+  }
 }

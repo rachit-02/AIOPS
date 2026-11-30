@@ -53,12 +53,12 @@ if (process.env.KIRA_AUTO_DETECT !== '0') incidents.start(Number(process.env.KIR
 // nothing here is a hardcoded health value.
 const SERVICE_META = {
   frontend: { name: 'Frontend', path: '/' },
-  gateway: { name: 'Gateway', path: '/api' },
-  auth: { name: 'Auth', path: '/auth' },
-  product: { name: 'Product', path: '/products' },
-  order: { name: 'Order', path: '/orders (write)' },
-  orders: { name: 'Orders', path: '/orders (read)' },
-  user: { name: 'User', path: '/users' },
+  gateway: { name: 'Gateway', path: '/api, /api/status' },
+  auth: { name: 'Auth', path: '/auth (login, roles)' },
+  product: { name: 'Product', path: '/products (search, stock)' },
+  order: { name: 'Order', path: '/orders (write), reviews, fulfilment' },
+  orders: { name: 'Orders', path: '/orders (read), reviews, admin stats' },
+  user: { name: 'User', path: '/users, wishlist' },
 };
 
 const app = express();

@@ -35,8 +35,11 @@ export function advanceSql() {
     RETURNING order_id`;
 }
 
-export function createFulfilment({ pool, log, counter = null, intervalMs = 10000, batch = 500, stages = STAGES }) {
+export function createFulfilment({ pool, log, counter = null, intervalMs = 10000, batch = 500, stages = STAGES, logEveryMs = 60000, now = Date.now }) {
   let timer = null;
+  // Activity is logged as ONE summary line per minute (the metric is continuous):
+  // a line every 10 s would bury real evidence when Kira reads all log levels.
+  const summary = { moved: {}, since: null, lastLogAt: -Infinity };
   const schema = { ready: null, checkedAt: 0 }; // ready: null = not checked yet
   let current = null; // the tick in progress, if any
 
@@ -56,6 +59,18 @@ export function createFulfilment({ pool, log, counter = null, intervalMs = 10000
     return noteSchema(Boolean(rows[0]?.t));
   }
 
+  /** Synchronous: add to the summary and flush it at most once per `logEveryMs`. */
+  function noteMoved(moved) {
+    if (!Object.keys(moved).length) return;
+    for (const [k, v] of Object.entries(moved)) summary.moved[k] = (summary.moved[k] ?? 0) + v;
+    summary.since ??= now();
+    if (now() - summary.lastLogAt < logEveryMs) return;
+    log.info({ moved: summary.moved, window_s: Math.round((now() - summary.since) / 1000) }, 'fulfilment_advanced');
+    summary.moved = {};
+    summary.since = null;
+    summary.lastLogAt = now();
+  }
+
   async function pass() {
     try {
       if (!(await schemaReady())) return {};
@@ -68,7 +83,7 @@ export function createFulfilment({ pool, log, counter = null, intervalMs = 10000
           counter?.inc({ to: s.to }, rowCount);
         }
       }
-      if (Object.keys(moved).length) log.info({ moved }, 'fulfilment_advanced');
+      noteMoved(moved);
       return moved;
     } catch (err) {
       // A warning, not an error: a missed tick is retried 10 s later and no

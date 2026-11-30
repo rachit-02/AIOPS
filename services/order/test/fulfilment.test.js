@@ -62,3 +62,21 @@ test('the statement re-checks status under the lock and writes the timeline in t
   assert.match(sql, /INSERT INTO order_status_events/);
   assert.match(sql, /LIMIT \$4/);
 });
+
+test('activity is summarised: at most one info line per minute, counts accumulated', async () => {
+  let t = 0;
+  const pool = fakePool({ moved: { paid: 2 } });
+  const log = quietLog();
+  const f = createFulfilment({ pool, log, now: () => t });
+  await f.tick(); // first activity logs immediately
+  t = 10_000;
+  await f.tick();
+  t = 20_000;
+  await f.tick();
+  assert.equal(log.lines.filter((l) => l.msg === 'fulfilment_advanced').length, 1);
+  t = 61_000;
+  await f.tick();
+  const lines = log.lines.filter((l) => l.msg === 'fulfilment_advanced');
+  assert.equal(lines.length, 2);
+  assert.deepEqual(lines[1].data.moved, { paid: 6 }); // the three ticks since the first line
+});

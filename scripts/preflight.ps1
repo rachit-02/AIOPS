@@ -76,6 +76,10 @@ try {
   elseif ($inStock -gt 0) { Add-Check WARN "$inStock of $(@($products).Count) products in stock" 'run scripts\restock.ps1' }
   else { Add-Check FAIL 'no products in stock' 'run scripts\restock.ps1' }
 } catch { Add-Check FAIL 'product API' 'not reachable' }
+# Read-only probe (SELECT) - see scripts\db-migrate.ps1.
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'scripts\db-migrate.ps1') -Check | Out-Null
+if ($LASTEXITCODE -eq 0) { Add-Check OK 'database schema current (Arbor+)' }
+else { Add-Check FAIL 'database schema out of date' 'run scripts\db-migrate.ps1 (start-demo.ps1 does it)' }
 
 Write-Step 'Resources and Git'
 $mem = Get-KindMemoryGiB

@@ -12,7 +12,8 @@
   3. Warms Ollama (qwen2.5:7b, kept loaded for hours).
   4. Starts the Kira server and the dashboard, each in its own window,
      after stopping anything stale on :7777 / :5173.
-  5. Restocks products, restarts traffic.sh under Git Bash (never WSL bash).
+  5. Brings the database schema up to date (idempotent, scripts\db-migrate.ps1),
+     restocks products, restarts traffic.sh under Git Bash (never WSL bash).
   6. Checks no fault is armed, opens the browser tabs in demo order, and
      prints a green/red checklist (scripts\preflight.ps1).
 
@@ -102,7 +103,8 @@ for ($i = 0; $i -lt 30; $i++) {
 if ($ok) { Write-Host '  Kira :7777 and dashboard :5173 are up' } else { Write-Host '  Kira or the dashboard did not come up within 60 s - check their windows' -ForegroundColor Red }
 
 # ---- 5. Restock + traffic -----------------------------------------------------------
-Write-Step '5/7 Restock products'
+Write-Step '5/7 Database schema + restock products'
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'scripts\db-migrate.ps1')
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $RepoRoot 'scripts\restock.ps1') | Select-Object -Last 4
 
 Write-Step '6/7 Traffic (Git Bash, never WSL bash)'

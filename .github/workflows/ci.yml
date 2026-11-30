@@ -9,7 +9,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # arbor-plus: the feature branch gets the FULL pipeline (tests, e2e, scans,
+    # image build + Trivy + SBOM) before it is merged. It can never deploy:
+    # `gitops` below only runs for refs/heads/main.
+    branches: [main, arbor-plus]
     # LOOP PREVENTION, layer 1 of 3.
     # The `gitops` job below commits to infra/k8s/. Without this filter that
     # commit would re-trigger this workflow, which would rebuild, commit
@@ -346,7 +349,9 @@ jobs:
   # file would collide on every push.
   # ---------------------------------------------------------------------------
   gitops:
-    if: github.event_name == 'push'
+    # main ONLY: a feature-branch build may publish SHA-tagged images, but only
+    # main may change what ArgoCD deploys.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [prepare, build]
     runs-on: ubuntu-latest
     permissions:

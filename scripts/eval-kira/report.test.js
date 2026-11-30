@@ -26,3 +26,18 @@ test('CSV round-trips quotes, commas and newlines', () => {
   assert.equal(back.answer_excerpt, r.answer_excerpt);
   assert.equal(back.reasons, 'x; y');
 });
+
+test('detectionTable: auto rows only, correct wording for faults and for a HEALTHY false alarm', async () => {
+  const { detectionTable, aggregate } = await import('./report.js');
+  const rows = [
+    { scenario: 'F1', run: '1', correct: 'true', score: '4', time_to_diagnosis_s: '60' },
+    { scenario: 'F1', run: 'auto', correct: 'true', score: '4', time_to_detect_s: '95', time_to_diagnosis_s: '70', incident_id: 'INC-0003' },
+    { scenario: 'HEALTHY', run: 'auto', correct: 'false', score: '0', incident_id: 'INC-0002', reasons: 'false alarm: INC-0002' },
+  ];
+  const lines = detectionTable(rows, ['HEALTHY', 'F1']);
+  assert.equal(lines[0], '## Automatic detection (--detect)');
+  assert.match(lines[4], /^\| HEALTHY \| FALSE ALARM \| INC-0002 \|/);
+  assert.match(lines[5], /^\| F1 \| yes \| INC-0003 \| 95 s \| correct \(4\/4\) \| 70 s \|/);
+  // auto rows never count in the per-run accuracy table
+  assert.equal(aggregate(rows, ['F1'])[0].runs, 1);
+});

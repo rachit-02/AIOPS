@@ -4,3 +4,6 @@ node_modules/
 # (see README); the rest are local.
 traces/*.json
 !traces/example-*.json
+
+# Automatic incident history (src/incidents.js), local state.
+incidents/

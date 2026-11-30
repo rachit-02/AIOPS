@@ -17,8 +17,31 @@ import { runTool } from './tools/index.js';
 import { latencySeries, errorRateSeries } from './dashboard-queries.js';
 import { investigate } from './agent.js';
 import { FAULTS, faultById, faultLabel, activeFaultInCluster, activeFaultInGit, faultHistory, setFault } from './faults.js';
+import { createIncidentManager, fetchPrometheusAlerts } from './incidents.js';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.KIRA_API_PORT) || 7777;
+
+// ONE investigation at a time - automatic or manual. A 7B model on one GPU/CPU
+// runs them serially anyway; queueing here keeps two from thrashing Ollama.
+let queue = Promise.resolve();
+function runExclusive(fn) {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
+// Automatic detection: poll Prometheus alerts, open incidents, auto-investigate.
+// KIRA_AUTO_DETECT=0 turns it off; KIRA_AUTO_INVESTIGATE=0 detects without investigating.
+const HERE = dirname(fileURLToPath(import.meta.url));
+const incidents = createIncidentManager({
+  fetchAlerts: () => fetchPrometheusAlerts(config.prometheusUrl),
+  runInvestigation: (question) => runExclusive(() => investigate(question, { verbose: false })),
+  autoInvestigate: process.env.KIRA_AUTO_INVESTIGATE !== '0',
+  historyFile: join(HERE, '..', 'incidents', 'history.json'),
+});
+if (process.env.KIRA_AUTO_DETECT !== '0') incidents.start(Number(process.env.KIRA_DETECT_POLL_MS) || 15000);
 
 // Which service a seeded fault targets comes from the fault catalogue
 // (src/faults.js), so the UI shows WHICH service is armed rather than implying
@@ -189,6 +212,7 @@ app.get(
       range,
       namespace: config.namespace,
       overall,
+      autoIncident: incidents.snapshot().current,
       incident: {
         active: incidentActive,
         fault: armed ? { id: armed.id, name: armed.name, service: armed.service, category: armed.category, summary: armed.summary, label: faultLabel(armed.id) } : null,
@@ -281,16 +305,27 @@ app.post('/api/kira/investigate', (req, res) => {
   const stream = sse(res);
   const model = config.provider === 'ollama' ? config.ollamaModel : config.anthropicModel;
   stream.send('start', { question, provider: config.provider, model });
-  investigate(question, { verbose: false, onEvent: (e) => stream.send(e.type, e) })
+  runExclusive(() => investigate(question, { verbose: false, onEvent: (e) => stream.send(e.type, e) }))
     .catch((err) => stream.send('error', { message: err.message }))
     .finally(() => stream.end());
 });
 
 app.get('/api/healthz', (req, res) => res.json({ ok: true }));
 
+/** Automatic incidents: the open one, recent history, and the detector's state. */
+app.get('/api/incidents', (req, res) => res.json(incidents.snapshot()));
+
+/** Re-run Kira on an incident (the dashboard's "Investigate again"). */
+app.post('/api/incidents/:id/investigate', (req, res) => {
+  incidents.investigateNow(req.params.id)
+    .then(() => res.json(incidents.snapshot()))
+    .catch((err) => res.status(409).json({ error: err.message }));
+});
+
 app.listen(PORT, () => {
   console.log(`Kira dashboard API on http://localhost:${PORT}`);
   console.log(`  provider   ${config.provider}:${config.provider === 'ollama' ? config.ollamaModel : config.anthropicModel}`);
   console.log(`  prometheus ${config.prometheusUrl}`);
   console.log(`  loki       ${config.lokiUrl}`);
+  console.log(`  detection  ${process.env.KIRA_AUTO_DETECT === '0' ? 'off' : 'polling Prometheus alerts every 15s'}`);
 });

@@ -1,6 +1,7 @@
 import Sparkline from './Sparkline.jsx';
 import Pipeline from './Pipeline.jsx';
 import IncidentHistory from './IncidentHistory.jsx';
+import { IncidentCard, AutoIncidentHistory } from './IncidentCard.jsx';
 
 const STATUS_LABEL = { ok: 'healthy', warn: 'elevated', crit: 'degraded' };
 
@@ -87,7 +88,7 @@ function PodHealth({ pods }) {
   );
 }
 
-export default function CenterPanel({ svc, system, detail, history, pipelineStage }) {
+export default function CenterPanel({ svc, system, detail, history, pipelineStage, incidents, onInvestigateIncident }) {
   if (!svc) return null;
 
   const errText = `${svc.errorRatePercent.toFixed(svc.errorRatePercent >= 10 ? 1 : 2)}%`;
@@ -96,6 +97,8 @@ export default function CenterPanel({ svc, system, detail, history, pipelineStag
 
   return (
     <div className="overflow-y-auto px-[22px] pt-5 pb-2" style={{ background: 'var(--bg-panel)' }}>
+      {/* Appears on its own when an alert fires - see src/incidents.js in Kira. */}
+      {incidents?.current && <IncidentCard incident={incidents.current} onInvestigate={onInvestigateIncident} />}
       <div className="mb-4 flex flex-wrap items-baseline gap-[10px]">
         <h2 className="m-0 font-bold" style={{ fontSize: 19 }}>
           {svc.name}
@@ -253,7 +256,12 @@ export default function CenterPanel({ svc, system, detail, history, pipelineStag
       </div>
 
       <div className="panel-box">
-        <h3>Incident history</h3>
+        <h3>Detected incidents</h3>
+        <AutoIncidentHistory incidents={incidents?.history} />
+      </div>
+
+      <div className="panel-box">
+        <h3>Fault history (Git)</h3>
         <IncidentHistory events={history} />
       </div>
     </div>

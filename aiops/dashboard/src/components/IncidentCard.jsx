@@ -1,0 +1,150 @@
+import { useState } from 'react';
+
+/**
+ * Automatically detected incident (Kira's alert poller, src/incidents.js).
+ *
+ * Appears on its own when a Prometheus alert fires - no button. Shows the
+ * lifecycle as a timeline with the measured durations, the alerts that opened
+ * it, and Kira's diagnosis once it lands. "Investigate again" re-runs Kira.
+ */
+const STAGES = [
+  ['detected', 'Detected', 'detected_at'],
+  ['investigating', 'Investigating', 'investigating_at'],
+  ['diagnosed', 'Diagnosed', 'diagnosed_at'],
+  ['resolved', 'Resolved', 'resolved_at'],
+];
+
+const clock = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB') : '—');
+const dur = (s) => (s === null || s === undefined ? '' : s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} m ${Math.round(s % 60)} s`);
+
+function Timeline({ incident }) {
+  return (
+    <ol className="flex flex-wrap items-stretch gap-[6px] m-0 p-0" style={{ listStyle: 'none' }} aria-label="Incident timeline">
+      {STAGES.map(([key, label, field], i) => {
+        const at = incident[field];
+        const current = incident.status === key;
+        const done = Boolean(at);
+        return (
+          <li
+            key={key}
+            className="mono"
+            aria-current={current ? 'step' : undefined}
+            style={{
+              flex: '1 1 110px', padding: '8px 10px', borderRadius: 6, fontSize: 11.5,
+              border: `1px solid ${current ? 'var(--signal-warn)' : done ? 'var(--border-strong)' : 'var(--border)'}`,
+              background: current ? 'var(--bg-panel-raised)' : 'transparent',
+              color: done ? 'var(--text)' : 'var(--text-faint)',
+            }}
+          >
+            <div style={{ fontWeight: 700 }}>
+              {i + 1}. {label}
+              {current && key === 'investigating' && <span className="kira-pulse" aria-hidden="true"> ●</span>}
+            </div>
+            <div>{clock(at)}</div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function IncidentCard({ incident, onInvestigate, busy }) {
+  const [open, setOpen] = useState(true);
+  if (!incident) return null;
+  const severity = incident.status === 'resolved' ? 'ok' : 'crit';
+  return (
+    <section
+      className="panel-box"
+      role="region"
+      aria-label={`Incident ${incident.id}`}
+      style={{ borderColor: severity === 'crit' ? 'var(--signal-crit)' : 'var(--border)' }}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 style={{ margin: 0 }}>
+          <span style={{ color: severity === 'crit' ? 'var(--signal-crit)' : 'var(--signal-ok)' }}>●</span>{' '}
+          {incident.id} — auto-detected{incident.services?.length ? ` on ${incident.services.join(', ')}` : ''}
+        </h3>
+        <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>
+          {incident.status.toUpperCase()}
+          {incident.reopened ? ` · re-opened ×${incident.reopened}` : ''}
+        </span>
+      </div>
+
+      <div className="mt-[10px]">
+        <Timeline incident={incident} />
+      </div>
+      <div className="mono mt-[8px]" style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>
+        {incident.first_alert_to_detect_s !== null && <>alert pending→detected {dur(incident.first_alert_to_detect_s)} · </>}
+        {incident.time_to_diagnose_s !== null ? <>detected→diagnosed {dur(incident.time_to_diagnose_s)}</> : 'diagnosis pending'}
+        {incident.open_for_s !== null && <> · open for {dur(incident.open_for_s)}</>}
+      </div>
+
+      <ul className="mono mt-[10px] mb-0 pl-[18px]" style={{ fontSize: 12 }} aria-label="Firing alerts">
+        {incident.alerts.map((a) => (
+          <li key={`${a.alertname}|${a.service}`}>
+            <b>{a.alertname}</b>
+            {a.service ? ` · ${a.service}` : ''} — {a.summary}
+          </li>
+        ))}
+      </ul>
+
+      {incident.investigation_error && (
+        <p className="mono" role="alert" style={{ fontSize: 12, color: 'var(--signal-crit)' }}>
+          Investigation failed: {incident.investigation_error}
+        </p>
+      )}
+
+      {incident.answer && (
+        <div className="mt-[10px]">
+          <button className="btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            {open ? 'Hide' : 'Show'} Kira&apos;s diagnosis
+          </button>
+          {open && (
+            <pre
+              className="mono mt-[8px]"
+              style={{ whiteSpace: 'pre-wrap', fontSize: 12, maxHeight: 340, overflowY: 'auto', background: 'var(--bg-panel-raised)', padding: 10, borderRadius: 6 }}
+            >
+              {incident.answer}
+            </pre>
+          )}
+          {incident.trace_file && (
+            <div className="mono" style={{ fontSize: 11, color: 'var(--text-faint)' }}>trace: aiops/kira/traces/{incident.trace_file}</div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-[10px] flex gap-2">
+        <button className="btn" onClick={() => onInvestigate(incident.id)} disabled={busy || incident.status === 'investigating'}>
+          {incident.status === 'investigating' ? 'Kira is investigating…' : 'Investigate again'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function AutoIncidentHistory({ incidents }) {
+  if (!incidents?.length) {
+    return <div className="mono" style={{ fontSize: 12, color: 'var(--text-faint)' }}>No incidents detected yet.</div>;
+  }
+  return (
+    <div>
+      {incidents.slice(0, 8).map((i) => (
+        <div
+          key={i.id}
+          className="mono flex items-start justify-between gap-[10px] py-[6px]"
+          style={{ fontSize: 12, color: 'var(--text-dim)', borderBottom: '1px solid var(--border)' }}
+        >
+          <span className="min-w-0">
+            <b>{i.id}</b> {i.services?.join(', ') || '—'} · {i.categories?.join(', ')}
+            <span className="block" style={{ color: 'var(--text-faint)', fontSize: 11 }}>
+              {i.status}
+              {i.time_to_diagnose_s !== null ? ` · diagnosed in ${dur(i.time_to_diagnose_s)}` : ''}
+              {i.open_for_s !== null ? ` · open ${dur(i.open_for_s)}` : ''}
+            </span>
+          </span>
+          <span className="shrink-0" style={{ color: 'var(--text-faint)' }}>{clock(i.detected_at)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -7,7 +7,7 @@ import { EXPECTATIONS } from './score.js';
 export const COLUMNS = [
   'timestamp', 'scenario', 'expected_origin', 'expected_category', 'run', 'correct', 'score',
   'origin_ok', 'category_ok', 'category_found', 'category_fallback', 'evidence_ok', 'blast_ok', 'wrong_services',
-  'time_to_diagnosis_s', 'time_to_visible_s', 'tool_calls', 'guard', 'partial', 'all_three_signals',
+  'time_to_diagnosis_s', 'time_to_visible_s', 'time_to_detect_s', 'incident_id', 'tool_calls', 'guard', 'partial', 'all_three_signals',
   'error', 'reasons', 'warnings', 'trace_file', 'answer_excerpt',
 ];
 
@@ -45,7 +45,8 @@ const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v))
 /** Per-scenario aggregates. */
 export function aggregate(rows, scenarios) {
   return scenarios.map((s) => {
-    const rs = rows.filter((r) => r.scenario === s);
+    // Automatic-detection rows (run "auto") are reported separately (detectionTable).
+    const rs = rows.filter((r) => r.scenario === s && String(r.run) !== 'auto');
     const correct = rs.filter((r) => truthy(r.correct)).length;
     const timed = rs.map((r) => num(r.time_to_diagnosis_s)).filter(Number.isFinite);
     const scores = rs.map((r) => num(r.score)).filter(Number.isFinite);
@@ -115,6 +116,24 @@ export function comparisonTable(baseRows, rows, scenarios, { baseLabel = 'v1', l
   return lines;
 }
 
+/** --detect: per scenario, time to detect and whether the automatic diagnosis was correct. */
+export function detectionTable(rows, scenarios) {
+  const auto = rows.filter((r) => String(r.run) === 'auto');
+  if (!auto.length) return [];
+  const lines = [
+    '| Scenario | Detected? | Incident | Time to detect (from arming commit) | Automatic diagnosis | Time to diagnose | Notes |',
+    '|---|---|---|---|---|---|---|',
+  ];
+  for (const s of scenarios) {
+    const r = auto.find((x) => x.scenario === s);
+    if (!r) continue;
+    const detected = s === 'HEALTHY' ? (r.incident_id ? 'FALSE ALARM' : 'no (correct)') : r.error === 'not_detected' ? 'NO' : 'yes';
+    const n = (v) => (v === '' || v === null || v === undefined ? '—' : `${v} s`);
+    lines.push(`| ${s} | ${detected} | ${r.incident_id || '—'} | ${s === 'HEALTHY' ? '—' : n(r.time_to_detect_s)} | ${s === 'HEALTHY' ? '—' : String(r.correct) === 'true' ? `correct (${r.score}/4)` : `wrong (${r.score ?? 0}/4)`} | ${s === 'HEALTHY' ? '—' : n(r.time_to_diagnosis_s)} | ${String(r.reasons || r.error || '').replace(/|/g, '/').slice(0, 160)} |`);
+  }
+  return ['## Automatic detection (--detect)', '', ...lines, ''];
+}
+
 /** Full markdown summary for a live run. */
 export function buildSummary(rows, { scenarios, runs, window, model, commit, date, csvName, label = '', compare = null }) {
   return [
@@ -138,6 +157,7 @@ export function buildSummary(rows, { scenarios, runs, window, model, commit, dat
       : []),
     ...summaryTable(rows, scenarios),
     '',
+    ...detectionTable(rows, scenarios),
     `Started ${date}, finished ${new Date().toISOString()}. Failures are results: every run is in the CSV, including the answer excerpt and the reasons a check failed.`,
     '',
   ].join('\n');

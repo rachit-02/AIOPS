@@ -1,0 +1,136 @@
+# Alert rules for the AIOps services - applied by ArgoCD like everything else,
+# loaded by kube-prometheus-stack (ruleSelectorNilUsesHelmValues=false makes
+# it consider every PrometheusRule).
+#
+# Kira's incident detector polls Prometheus's /api/v1/alerts and opens an
+# incident when one of THESE alerts (alertname Aiops*) fires. Prometheus runs
+# in the cluster and cannot reach Kira on the host, so detection is pull, not
+# push. No Alertmanager is involved (disabled to save memory).
+#
+# `for:` durations are chosen so a normal rolling update (a pod briefly not
+# Ready, one 502 while the old pod goes away) never fires; a real fault, which
+# persists, fires within 1-3 minutes of becoming visible.
+#
+# Every alert carries `service` (the Deployment) and `category` - the same
+# vocabulary Kira's diagnosis uses.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aiops-alerts
+  labels:
+    app.kubernetes.io/part-of: aiops
+spec:
+  groups:
+    - name: aiops-signals
+      interval: 30s
+      rules:
+        # ---- metrics ------------------------------------------------------
+        - alert: AiopsHigh5xxRate
+          # >5% of a service's requests are 5xx AND at least ~3 per 2 minutes
+          # (so a single failed request on a quiet service is not an incident).
+          expr: |
+            label_replace(
+              (
+                sum by (job) (rate(http_requests_total{namespace="aiops-dev",status=~"5.."}[2m]))
+                  / sum by (job) (rate(http_requests_total{namespace="aiops-dev"}[2m])) > 0.05
+              )
+              and sum by (job) (rate(http_requests_total{namespace="aiops-dev",status=~"5.."}[2m])) > 0.025,
+              "service", "$1", "job", "(.*)")
+          for: 1m
+          labels: { severity: critical, category: errors }
+          annotations:
+            summary: "{{ $labels.service }}: {{ $value | humanizePercentage }} of requests are 5xx"
+
+        - alert: AiopsLatencyAnomaly
+          # p95 over the last 2 minutes is >= 4x the service's own p95 over the
+          # 30 minutes before, and >= 250 ms, with real traffic. Same shape as
+          # Kira's latency rule (p50/p95 only; p99 is too noisy at this traffic).
+          expr: |
+            label_replace(
+              (
+                histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket{namespace="aiops-dev"}[2m]))) > 0.25
+              )
+              and (
+                histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket{namespace="aiops-dev"}[2m])))
+                  > 4 * histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket{namespace="aiops-dev"}[30m] offset 5m)))
+              )
+              and sum by (job) (rate(http_request_duration_seconds_count{namespace="aiops-dev"}[2m])) > 0.1,
+              "service", "$1", "job", "(.*)")
+          for: 2m
+          labels: { severity: warning, category: latency }
+          annotations:
+            summary: "{{ $labels.service }}: p95 latency {{ $value | humanizeDuration }}, far above its own baseline"
+
+        - alert: AiopsLatencyHigh
+          # Absolute backstop when there is no baseline yet: p50 >= 800 ms.
+          expr: |
+            label_replace(
+              histogram_quantile(0.5, sum by (le, job) (rate(http_request_duration_seconds_bucket{namespace="aiops-dev"}[2m]))) >= 0.8
+              and sum by (job) (rate(http_request_duration_seconds_count{namespace="aiops-dev"}[2m])) > 0.1,
+              "service", "$1", "job", "(.*)")
+          for: 2m
+          labels: { severity: warning, category: latency }
+          annotations:
+            summary: "{{ $labels.service }}: median latency {{ $value | humanizeDuration }}"
+
+        # ---- pod health (kube-state-metrics) -----------------------------------
+        - alert: AiopsPodCrashLooping
+          # A container keeps exiting: in back-off now, or restarted twice in 5
+          # minutes. "service" is the Deployment, from <deploy>-<rs>-<pod>.
+          expr: |
+            label_replace(
+              max by (namespace, pod) (kube_pod_container_status_waiting_reason{namespace="aiops-dev",reason="CrashLoopBackOff"}) == 1
+              or max by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace="aiops-dev"}[5m])) >= 2,
+              "service", "$1", "pod", "(.+)-[a-z0-9]+-[a-z0-9]+")
+          for: 1m
+          labels: { severity: critical, category: crash-loop }
+          annotations:
+            summary: "{{ $labels.pod }} keeps restarting (CrashLoopBackOff)"
+
+        - alert: AiopsContainerOOMKilled
+          # Restarted in the last 10 minutes and the last exit was OOMKilled.
+          expr: |
+            label_replace(
+              max by (namespace, pod) (kube_pod_container_status_last_terminated_reason{namespace="aiops-dev",reason="OOMKilled"}) == 1
+              and on (namespace, pod) max by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace="aiops-dev"}[10m])) >= 1,
+              "service", "$1", "pod", "(.+)-[a-z0-9]+-[a-z0-9]+")
+          for: 30s
+          labels: { severity: critical, category: out-of-memory }
+          annotations:
+            summary: "{{ $labels.pod }} was OOMKilled (exceeded its memory limit)"
+
+        - alert: AiopsImagePullFailure
+          expr: |
+            label_replace(
+              max by (namespace, pod) (kube_pod_container_status_waiting_reason{namespace="aiops-dev",reason=~"ErrImagePull|ImagePullBackOff|InvalidImageName"}) == 1,
+              "service", "$1", "pod", "(.+)-[a-z0-9]+-[a-z0-9]+")
+          for: 1m
+          labels: { severity: critical, category: bad-deploy }
+          annotations:
+            summary: "{{ $labels.pod }} cannot pull its image"
+
+        - alert: AiopsRolloutStuck
+          # More pods than desired for 5 minutes = a new ReplicaSet's pod never
+          # became Ready (the old one keeps serving). Normal rollouts take < 1 min.
+          expr: |
+            label_replace(
+              kube_deployment_status_replicas{namespace="aiops-dev"} > kube_deployment_spec_replicas{namespace="aiops-dev"},
+              "service", "$1", "deployment", "(.*)")
+          for: 5m
+          labels: { severity: warning, category: rollout }
+          annotations:
+            summary: "{{ $labels.deployment }} rollout has not completed for 5 minutes"
+
+        - alert: AiopsPodNotReady
+          # Running but not Ready for 2 minutes (a rolling update's new pod is
+          # Ready within ~15 s). StatefulSet pods (postgres-0) are included:
+          # the database not Ready is a real incident too.
+          expr: |
+            label_replace(
+              max by (namespace, pod) (kube_pod_status_ready{namespace="aiops-dev",condition="true"}) == 0
+              and on (namespace, pod) max by (namespace, pod) (kube_pod_status_phase{namespace="aiops-dev",phase="Running"}) == 1,
+              "service", "$1", "pod", "(.+?)(-[a-z0-9]+-[a-z0-9]+|-[0-9]+)$")
+          for: 2m
+          labels: { severity: critical, category: not-ready }
+          annotations:
+            summary: "{{ $labels.pod }} is running but not Ready"

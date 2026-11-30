@@ -5,7 +5,7 @@ import CenterPanel from './components/CenterPanel.jsx';
 import KiraPanel from './components/KiraPanel.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
 import Toasts from './components/Toasts.jsx';
-import { getSystem, getServiceDetail, getIncidentHistory, getFaults, setFault } from './lib/api.js';
+import { getSystem, getServiceDetail, getIncidentHistory, getFaults, setFault, getIncidents, investigateIncident } from './lib/api.js';
 
 const POLL_MS = 5000;
 
@@ -13,6 +13,8 @@ export default function App() {
   const [system, setSystem] = useState(null);
   const [detail, setDetail] = useState(null);
   const [history, setHistory] = useState([]);
+  const [incidents, setIncidents] = useState({ current: null, history: [] });
+  const prevAutoIncident = useRef(undefined);
   const [selected, setSelected] = useState('order');
   const [error, setError] = useState(null);
   const [theme, setTheme] = useState(() => {
@@ -69,10 +71,34 @@ export default function App() {
         getIncidentHistory().then(setHistory).catch(() => {});
       }
       prevIncident.current = active;
+
+      // Automatic incidents (Kira's alert poller). Toast when a NEW one opens.
+      const inc = await getIncidents().catch(() => null);
+      if (inc) {
+        setIncidents(inc);
+        const id = inc.current?.id ?? null;
+        if (prevAutoIncident.current !== undefined && id && id !== prevAutoIncident.current) {
+          pushToast(`Incident ${id} detected${inc.current.services?.length ? ` on ${inc.current.services.join(', ')}` : ''} — Kira is investigating`, true);
+        }
+        prevAutoIncident.current = id;
+      }
     } catch (err) {
       setError(err.message);
     }
   }, [pushToast]);
+
+  const onInvestigateIncident = useCallback(
+    async (id) => {
+      try {
+        await investigateIncident(id);
+        pushToast(`Kira is re-investigating ${id}`, false);
+        refresh();
+      } catch (err) {
+        pushToast(`Could not start the investigation: ${err.message}`, true);
+      }
+    },
+    [pushToast, refresh],
+  );
 
   useEffect(() => {
     refresh();
@@ -221,6 +247,8 @@ export default function App() {
               history={history}
               pipelineStage={pipelineStage}
               incidentActive={system.incident?.active}
+              incidents={incidents}
+              onInvestigateIncident={onInvestigateIncident}
             />
           </>
         ) : (

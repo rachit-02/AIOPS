@@ -43,6 +43,7 @@ if (flag('help')) {
     '       [--kira http://localhost:7777] [--prom http://localhost:9091] [--loki http://localhost:3100]\n' +
     '       [--frontend http://localhost:8090] [--visible-timeout 360] [--recover-timeout 900]\n' +
     '       [--label v2] [--compare docs/evaluation/<earlier>.csv] [--compare-label v1]\n' +
+    '       [--detect [--detect-timeout 480]]   also measure automatic detection per fault\n' +
     '       node scripts/eval-kira --rescore docs/evaluation/kira-eval-<date>.csv [--traces aiops/kira/traces]');
   process.exit(0);
 }
@@ -86,6 +87,9 @@ const LABEL = opt('label', '');
 if (LABEL && !/^[A-Za-z0-9_-]{1,20}$/.test(LABEL)) die('--label must be 1-20 letters, digits, - or _');
 const COMPARE_PATH = opt('compare', null);
 const COMPARE_LABEL = opt('compare-label', 'v1');
+// --detect: also measure Kira's AUTOMATIC detection (alert poller) per fault.
+const DETECT = flag('detect');
+const DETECT_TIMEOUT_S = Number(opt('detect-timeout', '480'));
 let COMPARE = null;
 if (COMPARE_PATH) {
   const p = /^[A-Za-z]:|^\//.test(COMPARE_PATH) ? COMPARE_PATH : join(process.cwd(), COMPARE_PATH);
@@ -196,6 +200,10 @@ async function recovered() {
   // gave an unrelated service "evidence").
   const errLines = await lokiCount(`{kubernetes_namespace_name="${NS}", level="error"}`, windowSeconds(WINDOW));
   if (errLines > 0) return { ok: false, detail: `error-level log lines still in the ${WINDOW} window: ${errLines}` };
+  if (DETECT) {
+    const snap = await kiraIncidents();
+    if (snap?.current) return { ok: false, detail: `Kira incident ${snap.current.id} still open (${snap.current.status})` };
+  }
   return { ok: true, detail: 'recovered' };
 }
 
@@ -420,7 +428,12 @@ async function main() {
         log(`  visible after ${Math.round(visibleS)} s (${vis.detail})`);
       }
       if (!vis.ok) { await disarmAndRecover(); continue; }
+
+      // --detect: did Kira's alert poller open an incident by itself, how long
+      // after the arming commit, and what did its automatic investigation say?
+      if (DETECT) await recordDetection(scenario, exp, t0, visibleS);
     }
+    const healthyFrom = Date.now();
 
     for (let run = 1; run <= RUNS && !interrupted; run++) {
       log(`  run ${run}/${RUNS}: asking Kira...`);
@@ -441,9 +454,59 @@ async function main() {
       });
       log(`  run ${run}: ${s.correct ? 'CORRECT' : 'WRONG'} (${s.score}/4, ${Math.round(r.seconds)} s)${s.reasons?.length ? ' - ' + s.reasons.join('; ') : ''}`);
     }
+    if (DETECT && scenario === 'HEALTHY') {
+      // On a healthy system no incident may open: anything here is a false alarm.
+      const snap = await kiraIncidents();
+      const fired = [snap?.current, ...(snap?.history ?? [])].filter((i) => i && Date.parse(i.detected_at) >= healthyFrom);
+      record({
+        timestamp: new Date().toISOString(), scenario, expected_origin: exp.origin, expected_category: exp.category, run: 'auto',
+        correct: fired.length === 0, score: fired.length === 0 ? 4 : 0, incident_id: fired.map((i) => i.id).join(' '),
+        reasons: fired.length ? `false alarm: ${fired.map((i) => `${i.id} (${(i.alerts ?? []).map((a) => a.alertname).join(', ')})`).join('; ')}` : '',
+      });
+      log(`  detection on HEALTHY: ${fired.length ? `FALSE ALARM ${fired.map((i) => i.id).join(', ')}` : 'no incident (correct)'}`);
+    }
     writeSummary(meta);
     if (scenario !== 'HEALTHY') await disarmAndRecover();
   }
+}
+
+// ---- --detect: automatic detection by Kira's alert poller -----------------------------
+async function kiraIncidents() {
+  return fetch(`${KIRA}/api/incidents`, { signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
+
+async function recordDetection(scenario, exp, armedAtMs, visibleS) {
+  log(`  waiting for Kira to DETECT it by itself (up to ${DETECT_TIMEOUT_S} s)...`);
+  const find = (snap) => [snap?.current, ...(snap?.history ?? [])].find((i) => i && Date.parse(i.detected_at) >= armedAtMs - 5000);
+  let incident = null;
+  const deadline = Date.now() + DETECT_TIMEOUT_S * 1000;
+  while (!incident && Date.now() < deadline && !interrupted) {
+    incident = find(await kiraIncidents());
+    if (!incident) await sleep(5000);
+  }
+  if (!incident) {
+    record({ timestamp: new Date().toISOString(), scenario, expected_origin: exp.origin, expected_category: exp.category, run: 'auto', correct: false, score: 0, error: 'not_detected', reasons: `no incident within ${DETECT_TIMEOUT_S} s`, time_to_visible_s: Math.round(visibleS) });
+    log('  NOT DETECTED - recorded');
+    return;
+  }
+  const detectS = (Date.parse(incident.detected_at) - armedAtMs) / 1000;
+  log(`  DETECTED ${incident.id} ${Math.round(detectS)} s after arming (${incident.alerts.map((a) => a.alertname).join(', ')}); waiting for Kira's automatic diagnosis...`);
+  const diagDeadline = Date.now() + 600_000;
+  while (!incident.diagnosed_at && Date.now() < diagDeadline && !interrupted) {
+    await sleep(5000);
+    incident = find(await kiraIncidents()) ?? incident;
+  }
+  const s = incident.answer ? scoreAnswer(scenario, incident.answer) : { correct: false, score: 0, reasons: [`no automatic diagnosis: ${incident.investigation_error ?? 'timed out'}`], wrong_services: [] };
+  record({
+    timestamp: new Date().toISOString(), scenario, expected_origin: exp.origin, expected_category: exp.category, run: 'auto',
+    correct: s.correct, score: s.score, origin_ok: s.origin_ok, category_ok: s.category_ok, category_found: s.category_found,
+    category_fallback: s.category_fallback, evidence_ok: s.evidence_ok, blast_ok: s.blast_ok, wrong_services: s.wrong_services,
+    time_to_detect_s: Math.round(detectS), time_to_diagnosis_s: incident.time_to_diagnose_s ?? null,
+    time_to_visible_s: Math.round(visibleS), incident_id: incident.id, error: incident.investigation_error ?? '',
+    reasons: (s.reasons ?? []).join('; '), warnings: (s.warnings ?? []).join('; '), trace_file: incident.trace_file ?? '',
+    answer_excerpt: String(incident.answer ?? '').replace(/\s+/g, ' ').slice(0, 240),
+  });
+  log(`  auto-diagnosis: ${s.correct ? 'CORRECT' : 'WRONG'} (${s.score}/4, detect ${Math.round(detectS)} s, diagnose ${incident.time_to_diagnose_s ?? '?'} s)${s.reasons?.length ? ' - ' + s.reasons.join('; ') : ''}`);
 }
 
 async function disarmAndRecover() {

@@ -19,6 +19,21 @@ export async function getServiceDetail(id, range = '15m') {
   return res.json();
 }
 
+/** Automatically detected incidents: { current, history, detector }. */
+export async function getIncidents() {
+  const res = await fetch('/api/incidents');
+  if (!res.ok) throw new Error(`incidents: ${res.status}`);
+  return res.json();
+}
+
+/** Re-run Kira on an incident. */
+export async function investigateIncident(id) {
+  const res = await fetch(`/api/incidents/${encodeURIComponent(id)}/investigate`, { method: 'POST' });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `investigate: ${res.status}`);
+  return body;
+}
+
 export async function getIncidentHistory() {
   const res = await fetch('/api/incident/history');
   if (!res.ok) throw new Error(`history: ${res.status}`);

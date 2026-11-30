@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Fountain pen">
+<title>Fountain pen</title>
+<rect width="400" height="400" fill="#e4e3ee"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<g transform="rotate(-35 200 210)">
+<rect x="120" y="185" width="170" height="50" rx="25" fill="#7a2e3b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="255" y="182" width="12" height="56" fill="#c9a227" stroke="#2b2420" stroke-width="3"/>
+<path d="M120 192 L70 210 L120 228 Z" fill="#c9a227" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M70 210 H110" stroke="#2b2420" stroke-width="3"/>
+<path d="M175 185 V140 Q175 130 185 130 H195" fill="none" stroke="#c9a227" stroke-width="7" stroke-linecap="round"/>
+</g>
+</svg>

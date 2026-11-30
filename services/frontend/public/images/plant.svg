@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Terracotta plant pot">
+<title>Terracotta plant pot</title>
+<rect width="400" height="400" fill="#e2ebe3"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M200 230 Q160 170 120 160 Q150 210 200 230 Z" fill="#3e6650" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 230 Q240 150 290 140 Q260 210 200 230 Z" fill="#3e6650" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 235 Q190 150 205 90 Q230 160 200 235 Z" fill="#4f7d63" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M135 225 H265 L250 330 H150 Z" fill="#c4693d" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="125" y="215" width="150" height="30" rx="6" fill="#9c5230" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

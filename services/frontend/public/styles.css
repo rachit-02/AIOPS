@@ -354,3 +354,10 @@ footer p { font-size: 11.5px; color: var(--ink-faint); max-width: 440px; margin:
 /* A field that cannot affect the request should not look like it can. */
 .field.disabled label { opacity: 0.45; }
 .field.disabled input { opacity: 0.45; cursor: not-allowed; }
+
+/* Phones: two products per row instead of one card filling the screen. */
+@media (max-width: 480px) {
+  .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card-body { padding: 9px 9px 11px; }
+  .card-name { font-size: 13px; }
+}

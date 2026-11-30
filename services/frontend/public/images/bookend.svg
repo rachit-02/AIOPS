@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Brass bookends">
+<title>Brass bookends</title>
+<rect width="400" height="400" fill="#e2ebe3"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M80 320 H150 V170 H125 V300 H80 Z" fill="#c9a227" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M320 320 H250 V170 H275 V300 H320 Z" fill="#c9a227" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="150" y="150" width="30" height="170" fill="#a3433b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="180" y="135" width="36" height="185" fill="#2f3e5c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="216" y="160" width="34" height="160" fill="#3e6650" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M156 180 H174 M186 165 H210 M222 190 H244" stroke="#f7f2e8" stroke-width="5"/>
+</svg>

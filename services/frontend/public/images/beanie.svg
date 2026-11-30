@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Ribbed knit beanie">
+<title>Ribbed knit beanie</title>
+<rect width="400" height="400" fill="#efe3d6"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M100 270 Q100 120 200 110 Q300 120 300 270 Z" fill="#d8a63d" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="88" y="255" width="224" height="60" rx="14" fill="#c4922f" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120 262 V308 M150 262 V308 M180 262 V308 M210 262 V308 M240 262 V308 M270 262 V308" stroke="#a87b24" stroke-width="5"/>
+<circle cx="200" cy="100" r="26" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Organic cotton socks, three pairs">
+<title>Organic cotton socks, three pairs</title>
+<rect width="400" height="400" fill="#efe3d6"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M95 100 H155 V250 Q155 270 175 280 Q190 300 170 322 Q135 335 100 300 Q90 285 95 260 Z" fill="#9db49a" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="95" y="100" width="60" height="26" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M165 100 H225 V250 Q225 270 245 280 Q260 300 240 322 Q205 335 170 300 Q160 285 165 260 Z" fill="#d8a63d" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="165" y="100" width="60" height="26" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M235 100 H295 V250 Q295 270 315 280 Q330 300 310 322 Q275 335 240 300 Q230 285 235 260 Z" fill="#a3433b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="235" y="100" width="60" height="26" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

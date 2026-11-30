@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Cotton bath towels, set of two">
+<title>Cotton bath towels, set of two</title>
+<rect width="400" height="400" fill="#e2ebe3"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<rect x="100" y="150" width="200" height="80" rx="14" fill="#9fb8c8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="90" y="235" width="220" height="90" rx="14" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M100 200 H300" stroke="#86a2b4" stroke-width="8"/>
+<path d="M90 290 H310" stroke="#cfc4ab" stroke-width="8"/>
+</svg>

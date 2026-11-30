@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Wool peacoat">
+<title>Wool peacoat</title>
+<rect width="400" height="400" fill="#efe3d6"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M150 85 L95 115 L75 330 H325 L305 115 L250 85 L200 120 Z" fill="#2f3e5c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M150 85 L200 120 L185 200 L150 140 Z" fill="#222d44" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M250 85 L200 120 L215 200 L250 140 Z" fill="#222d44" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="170" cy="175" r="8" fill="#c9a227" stroke="#2b2420" stroke-width="3"/><circle cx="230" cy="175" r="8" fill="#c9a227" stroke="#2b2420" stroke-width="3"/><circle cx="170" cy="225" r="8" fill="#c9a227" stroke="#2b2420" stroke-width="3"/><circle cx="230" cy="225" r="8" fill="#c9a227" stroke="#2b2420" stroke-width="3"/>
+<path d="M200 200 V330" stroke-width="3.5" stroke-linecap="round" fill="none" stroke="#222d44"/>
+<path d="M115 260 H155 M245 260 H285" stroke-width="3.5" stroke-linecap="round" fill="none" stroke="#222d44"/>
+</svg>

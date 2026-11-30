@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Wool throw blanket, folded">
+<title>Wool throw blanket, folded</title>
+<rect width="400" height="400" fill="#e2ebe3"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<rect x="90" y="150" width="220" height="70" rx="12" fill="#a3433b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="100" y="210" width="210" height="60" rx="12" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="85" y="260" width="230" height="64" rx="12" fill="#a3433b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M90 185 H310 M85 292 H315" stroke="#f7f2e8" stroke-width="6"/>
+<path d="M150 150 V220 M250 150 V220 M150 260 V324 M250 260 V324" stroke="#7f3029" stroke-width="4"/>
+<path d="M310 280 H330 M310 292 H332 M310 304 H330" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+</svg>

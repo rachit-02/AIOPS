@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Two ceramic mugs">
+<title>Two ceramic mugs</title>
+<rect width="400" height="400" fill="#e2ebe3"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<g transform="translate(-55 10)"><path d="M140 150 H240 V300 Q240 325 215 325 H165 Q140 325 140 300 Z" fill="#9db49a" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M240 185 Q285 185 285 225 Q285 265 240 262" stroke="#2b2420" stroke-linecap="round" fill="none" stroke-width="5"/>
+<ellipse cx="190" cy="150" rx="50" ry="10" fill="#7f9a7c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="translate(75 25)"><path d="M140 150 H240 V300 Q240 325 215 325 H165 Q140 325 140 300 Z" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M240 185 Q285 185 285 225 Q285 265 240 262" stroke="#2b2420" stroke-linecap="round" fill="none" stroke-width="5"/>
+<ellipse cx="190" cy="150" rx="50" ry="10" fill="#cfc4ab" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>
+</svg>

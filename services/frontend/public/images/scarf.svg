@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Merino wool scarf">
+<title>Merino wool scarf</title>
+<rect width="400" height="400" fill="#efe3d6"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M120 90 Q200 60 280 90 Q300 160 250 190 L265 330 H215 L205 200 Q170 205 150 190 Z" fill="#a3433b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M150 120 Q200 100 250 120 M148 150 Q200 132 255 150" stroke="#7f3029" stroke-width="7" fill="none"/>
+<path d="M220 330 V352 M235 330 V354 M250 330 V352" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+<path d="M215 245 H262 M218 285 H264" stroke="#7f3029" stroke-width="6"/>
+</svg>

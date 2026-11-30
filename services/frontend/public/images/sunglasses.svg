@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Acetate sunglasses">
+<title>Acetate sunglasses</title>
+<rect width="400" height="400" fill="#e7e1d5"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M80 170 H320" stroke="#2b2420" stroke-width="10" stroke-linecap="round"/>
+<path d="M88 165 Q90 250 145 250 Q190 250 190 190 V170 H88 Z" fill="#3a2f2b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M210 170 V190 Q210 250 255 250 Q310 250 312 165 Z" fill="#3a2f2b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M110 190 Q120 180 140 185" stroke="#ffffff" stroke-width="6" opacity="0.5" fill="none" stroke-linecap="round"/>
+<path d="M232 190 Q242 180 262 185" stroke="#ffffff" stroke-width="6" opacity="0.5" fill="none" stroke-linecap="round"/>
+<path d="M88 170 L60 160 M312 170 L340 160" stroke="#2b2420" stroke-linecap="round" fill="none" stroke-width="6"/>
+</svg>

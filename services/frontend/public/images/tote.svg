@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Canvas field tote">
+<title>Canvas field tote</title>
+<rect width="400" height="400" fill="#e7e1d5"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M150 140 C150 80 250 80 250 140" fill="none" stroke="#8a5a2e" stroke-width="14" stroke-linecap="round"/>
+<path d="M150 140 C150 80 250 80 250 140" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+<path d="M110 140 H290 L276 330 H124 Z" fill="#d6c09c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M118 200 H282" stroke="#b49a72" stroke-width="6"/>
+<rect x="170" y="230" width="60" height="44" rx="4" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M182 250 H218" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+</svg>

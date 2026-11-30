@@ -166,7 +166,7 @@ function visual(p, cls, attrs = '', inner = '') {
   // after which this.parentElement is null and the placeholder class silently
   // never gets added — the bug that made an earlier build show blank tiles.
   return `<div class="${cls}" data-sku="${esc(p.sku)}" ${attrs}>
-    <img src="/images/${esc(p.sku)}.jpg" alt="${esc(p.name)}" loading="lazy"
+    <img src="/images/${esc(p.sku)}.svg" alt="${esc(p.name)}" loading="lazy"
          onerror="var b=this.parentElement; this.remove(); if(b) b.classList.add('placeholder');" />
     ${inner}
   </div>`;
@@ -252,7 +252,7 @@ function openQuickView(id) {
   const vis = $('qvVisual');
   vis.classList.remove('placeholder');
   vis.dataset.sku = p.sku;
-  vis.innerHTML = `<img src="/images/${esc(p.sku)}.jpg" alt="${esc(p.name)}"
+  vis.innerHTML = `<img src="/images/${esc(p.sku)}.svg" alt="${esc(p.name)}"
       onerror="var b=this.parentElement; this.remove(); if(b) b.classList.add('placeholder');" />`;
   $('qvRating').textContent = `${stars(p.rating)} ${p.rating} (${p.review_count} reviews)`;
   $('qvPrice').textContent = money(p.price_cents);

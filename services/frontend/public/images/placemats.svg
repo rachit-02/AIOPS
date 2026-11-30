@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Woven placemats, set of four">
+<title>Woven placemats, set of four</title>
+<rect width="400" height="400" fill="#e2ebe3"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<ellipse cx="188" cy="300" rx="130" ry="34" fill="#b48b55" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="196" cy="266" rx="130" ry="34" fill="#c9a26b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="204" cy="232" rx="130" ry="34" fill="#b48b55" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="212" cy="198" rx="130" ry="34" fill="#c9a26b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M90 198 Q200 220 310 198 M100 208 Q200 230 300 208" stroke="#94713f" stroke-width="3" fill="none"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Enamel camp mug">
+<title>Enamel camp mug</title>
+<rect width="400" height="400" fill="#e2ebe3"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M125 150 H265 L255 320 Q255 330 245 330 H145 Q135 330 135 320 Z" fill="#e9e6df" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="195" cy="150" rx="70" ry="13" fill="#2f3e5c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M265 180 Q310 182 310 225 Q310 268 258 268" stroke="#2b2420" stroke-linecap="round" fill="none" stroke-width="5"/>
+<path d="M140 300 Q195 312 250 300" stroke="#2f3e5c" stroke-width="8" fill="none"/>
+<path d="M175 210 L195 185 L215 210 L235 190" stroke="#2f3e5c" stroke-width="5" fill="none" stroke-linejoin="round"/>
+</svg>

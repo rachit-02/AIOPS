@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Saddle leather belt">
+<title>Saddle leather belt</title>
+<rect width="400" height="400" fill="#e7e1d5"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<path d="M60 210 Q200 150 340 210" fill="none" stroke="#8a5a2e" stroke-width="46" stroke-linecap="round"/>
+<path d="M60 210 Q200 150 340 210" fill="none" stroke="#6a431f" stroke-width="2" stroke-dasharray="8 8" transform="translate(0 -14)"/>
+<path d="M60 210 Q200 150 340 210" fill="none" stroke="#6a431f" stroke-width="2" stroke-dasharray="8 8" transform="translate(0 14)"/>
+<rect x="160" y="150" width="80" height="62" rx="10" fill="none" stroke="#c9a227" stroke-width="12"/>
+<rect x="160" y="150" width="80" height="62" rx="10" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+<path d="M200 156 V206" stroke="#9e7f1c" stroke-width="8" stroke-linecap="round"/>
+</svg>

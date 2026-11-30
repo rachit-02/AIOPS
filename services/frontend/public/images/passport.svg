@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Leather passport holder">
+<title>Leather passport holder</title>
+<rect width="400" height="400" fill="#e7e1d5"/>
+<circle cx="330" cy="70" r="90" fill="#ffffff" opacity="0.28"/>
+<ellipse cx="200" cy="338" rx="130" ry="16" fill="#2b2420" opacity="0.12"/>
+<rect x="125" y="85" width="150" height="230" rx="12" fill="#2d4c3b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="138" y="98" width="124" height="204" rx="8" fill="none" stroke="#3e6650" stroke-width="3" stroke-dasharray="6 6"/>
+<circle cx="200" cy="170" r="30" fill="none" stroke="#c9a227" stroke-width="6"/>
+<path d="M170 170 H230 M200 140 Q215 170 200 200 Q185 170 200 140" stroke="#c9a227" stroke-width="4" fill="none"/>
+<path d="M165 240 H235 M175 260 H225" stroke="#c9a227" stroke-width="5"/>
+</svg>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { suggestFix } from '../lib/api';
 
 /**
  * Automatically detected incident (Kira's alert poller, src/incidents.js).
@@ -79,6 +80,60 @@ function Correlation({ c, onRollback }) {
   );
 }
 
+const isCodeBug = (i) => /\*\*Category:\*\*\s*code-bug/i.test(i?.answer ?? '') || (i?.categories ?? []).includes('code-bug');
+
+/**
+ * Kira drafts a diff for a code-bug incident; a HUMAN reviews it. Nothing is
+ * applied, committed or pushed - the panel says so, and shows whether the
+ * draft would even apply (git apply --check).
+ */
+function SuggestedFix({ incident }) {
+  const [state, setState] = useState({ phase: 'idle' });
+  if (!incident.answer || !isCodeBug(incident)) return null;
+  const run = async () => {
+    setState({ phase: 'loading' });
+    try {
+      setState({ phase: 'done', r: await suggestFix(incident.id) });
+    } catch (err) {
+      setState({ phase: 'error', error: err.message });
+    }
+  };
+  const r = state.r;
+  return (
+    <div className="mt-[10px]" style={{ borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn" onClick={run} disabled={state.phase === 'loading'}>
+          {state.phase === 'loading' ? 'Kira is drafting a fix…' : r ? 'Draft again' : 'Draft a fix for review'}
+        </button>
+        <span className="mono" style={{ fontSize: 11, color: 'var(--text-faint)' }}>
+          code-bug only · a draft for a human — Kira never applies, commits or pushes it
+        </span>
+      </div>
+      {state.phase === 'error' && <p className="mono" role="alert" style={{ fontSize: 12, color: 'var(--signal-crit)' }}>{state.error}</p>}
+      {r && r.status !== 'ok' && (
+        <p className="mono" role="status" style={{ fontSize: 12, color: 'var(--text-dim)' }}>No draft: {r.reason}</p>
+      )}
+      {r?.status === 'ok' && (
+        <div className="mt-[8px]">
+          <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>
+            {r.file}:{r.line}{r.function ? ` in ${r.function}()` : ''} · error: {r.error} ·{' '}
+            <b style={{ color: r.applies ? 'var(--signal-ok)' : 'var(--signal-warn)' }}>
+              {r.applies ? 'applies cleanly (git apply --check)' : `does not apply as-is: ${r.apply_error ?? 'unknown'}`}
+            </b>
+          </div>
+          <pre className="mono mt-[6px]" aria-label="Suggested diff" style={{ whiteSpace: 'pre-wrap', fontSize: 12, maxHeight: 300, overflowY: 'auto', background: 'var(--bg-panel-raised)', padding: 10, borderRadius: 6 }}>
+            {r.diff.split('\n').map((line, i) => (
+              <span key={i} style={{ display: 'block', color: line.startsWith('+') && !line.startsWith('+++') ? 'var(--signal-ok)' : line.startsWith('-') && !line.startsWith('---') ? 'var(--signal-crit)' : undefined }}>{line || ' '}</span>
+            ))}
+          </pre>
+          {r.explanation && <p style={{ fontSize: 12, margin: '4px 0' }}>{r.explanation}</p>}
+          <p className="mono" style={{ fontSize: 11, color: 'var(--text-faint)', margin: 0 }}>{r.note}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function IncidentCard({ incident, onInvestigate, onRollback, busy }) {
   const [open, setOpen] = useState(true);
   if (!incident) return null;
@@ -147,6 +202,8 @@ export function IncidentCard({ incident, onInvestigate, onRollback, busy }) {
           )}
         </div>
       )}
+
+      <SuggestedFix incident={incident} />
 
       <div className="mt-[10px] flex gap-2">
         <button className="btn" onClick={() => onInvestigate(incident.id)} disabled={busy || incident.status === 'investigating'}>

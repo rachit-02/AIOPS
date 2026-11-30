@@ -127,9 +127,9 @@ if ($fault.Cluster -ne 'none' -or $fault.Git -ne 'none') {
   Write-Host "  A FAULT IS ARMED (cluster: $($fault.Cluster), git: $($fault.Git)). Disarm it in the dashboard before the demo." -ForegroundColor Yellow
 } else { Write-Host '  no fault armed' }
 if (-not $NoBrowser) {
-  # Demo order: storefront -> ArgoCD -> Grafana -> dashboard.
-  foreach ($u in @($Urls.Storefront, $Urls.ArgoCD, $Urls.Grafana, $Urls.Dashboard)) { Start-Process $u; Start-Sleep -Milliseconds 400 }
-  Write-Host '  opened: storefront, ArgoCD, Grafana, dashboard'
+  # Arbor is opened LAST so it is the tab in front: the demo starts on Arbor.
+  foreach ($u in @($Urls.ArgoCD, $Urls.Grafana, $Urls.Dashboard, $Urls.Storefront)) { Start-Process $u; Start-Sleep -Milliseconds 400 }
+  Write-Host '  opened: ArgoCD, Grafana, dashboard, then Arbor (in front)'
 }
 
 Write-Host ''

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" role="img" aria-label="Home: mugs, candle and plant">
+<title>Home: mugs, candle and plant</title>
+<rect width="600" height="360" fill="#e2ebe3"/>
+<circle cx="500" cy="60" r="120" fill="#ffffff" opacity="0.30"/>
+<ellipse cx="300" cy="318" rx="230" ry="29" fill="#2b2420" opacity="0.10"/>
+<g transform="translate(10 88) scale(0.68)"><g transform="translate(-55 10)"><path d="M140 150 H240 V300 Q240 325 215 325 H165 Q140 325 140 300 Z" fill="#9db49a" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M240 185 Q285 185 285 225 Q285 265 240 262" stroke="#2b2420" stroke-linecap="round" fill="none" stroke-width="5"/>
+<ellipse cx="190" cy="150" rx="50" ry="10" fill="#7f9a7c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="translate(75 25)"><path d="M140 150 H240 V300 Q240 325 215 325 H165 Q140 325 140 300 Z" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M240 185 Q285 185 285 225 Q285 265 240 262" stroke="#2b2420" stroke-linecap="round" fill="none" stroke-width="5"/>
+<ellipse cx="190" cy="150" rx="50" ry="10" fill="#cfc4ab" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g></g><g transform="translate(200 75) scale(0.72)"><path d="M200 105 Q222 135 200 160 Q178 135 200 105 Z" fill="#d8a63d" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 160 V180" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+<rect x="130" y="180" width="140" height="150" rx="14" fill="#8fa6a0" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="200" cy="182" rx="70" ry="10" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="150" y="230" width="100" height="54" rx="4" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M168 250 H232 M176 266 H224" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/></g><g transform="translate(330 95) scale(0.66)"><path d="M200 230 Q160 170 120 160 Q150 210 200 230 Z" fill="#3e6650" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 230 Q240 150 290 140 Q260 210 200 230 Z" fill="#3e6650" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 235 Q190 150 205 90 Q230 160 200 235 Z" fill="#4f7d63" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M135 225 H265 L250 330 H150 Z" fill="#c4693d" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="125" y="215" width="150" height="30" rx="6" fill="#9c5230" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>
+</svg>

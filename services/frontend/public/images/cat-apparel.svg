@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" role="img" aria-label="Apparel: shirt, beanie and socks">
+<title>Apparel: shirt, beanie and socks</title>
+<rect width="600" height="360" fill="#efe3d6"/>
+<circle cx="500" cy="60" r="120" fill="#ffffff" opacity="0.30"/>
+<ellipse cx="300" cy="318" rx="230" ry="29" fill="#2b2420" opacity="0.10"/>
+<g transform="translate(10 88) scale(0.68)"><path d="M150 90 L105 120 L80 200 L120 215 L135 180 V330 H265 V180 L280 215 L320 200 L295 120 L250 90 Q200 115 150 90 Z" fill="#ece4d2" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M175 92 L200 130 L225 92" fill="#cfc4ab" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 130 V330" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+<circle cx="200" cy="170" r="4" fill="#2b2420"/><circle cx="200" cy="215" r="4" fill="#2b2420"/><circle cx="200" cy="260" r="4" fill="#2b2420"/>
+<rect x="222" y="165" width="34" height="34" rx="3" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/></g><g transform="translate(200 75) scale(0.72)"><path d="M100 270 Q100 120 200 110 Q300 120 300 270 Z" fill="#d8a63d" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="88" y="255" width="224" height="60" rx="14" fill="#c4922f" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120 262 V308 M150 262 V308 M180 262 V308 M210 262 V308 M240 262 V308 M270 262 V308" stroke="#a87b24" stroke-width="5"/>
+<circle cx="200" cy="100" r="26" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(330 95) scale(0.66)"><path d="M95 100 H155 V250 Q155 270 175 280 Q190 300 170 322 Q135 335 100 300 Q90 285 95 260 Z" fill="#9db49a" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="95" y="100" width="60" height="26" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M165 100 H225 V250 Q225 270 245 280 Q260 300 240 322 Q205 335 170 300 Q160 285 165 260 Z" fill="#d8a63d" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="165" y="100" width="60" height="26" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M235 100 H295 V250 Q295 270 315 280 Q330 300 310 322 Q275 335 240 300 Q230 285 235 260 Z" fill="#a3433b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="235" y="100" width="60" height="26" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>
+</svg>

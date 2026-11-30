@@ -1,0 +1,14 @@
+{
+  "name": "arbor-image-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local, offline image pipeline for Arbor product photos (dev tool - never shipped in a container).",
+  "scripts": {
+    "build": "node build-images.mjs",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "sharp": "^0.33.5"
+  }
+}

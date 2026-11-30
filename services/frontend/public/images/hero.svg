@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" role="img" aria-label="A shelf of Arbor goods: a tote, mugs, a plant, a notebook and a scarf">
+<title>Arbor goods</title>
+<rect width="1200" height="480" fill="#efe3d6"/>
+<circle cx="1040" cy="80" r="220" fill="#ffffff" opacity="0.30"/>
+<circle cx="140" cy="430" r="160" fill="#e2ebe3" opacity="0.9"/>
+<rect x="0" y="392" width="1200" height="88" fill="#e7e1d5"/>
+<path d="M0 392 H1200" stroke="#2b2420" stroke-width="5"/>
+<ellipse cx="330" cy="392" rx="120" ry="15" fill="#2b2420" opacity="0.10"/><ellipse cx="560" cy="392" rx="100" ry="13" fill="#2b2420" opacity="0.10"/><ellipse cx="780" cy="392" rx="110" ry="14" fill="#2b2420" opacity="0.10"/><ellipse cx="1000" cy="392" rx="110" ry="14" fill="#2b2420" opacity="0.10"/>
+<g transform="translate(40 206) scale(0.55)"><path d="M120 90 Q200 60 280 90 Q300 160 250 190 L265 330 H215 L205 200 Q170 205 150 190 Z" fill="#a3433b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M150 120 Q200 100 250 120 M148 150 Q200 132 255 150" stroke="#7f3029" stroke-width="7" fill="none"/>
+<path d="M220 330 V352 M235 330 V354 M250 330 V352" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+<path d="M215 245 H262 M218 285 H264" stroke="#7f3029" stroke-width="6"/></g>
+<g transform="translate(190 139) scale(0.75)"><path d="M150 140 C150 80 250 80 250 140" fill="none" stroke="#8a5a2e" stroke-width="14" stroke-linecap="round"/>
+<path d="M150 140 C150 80 250 80 250 140" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+<path d="M110 140 H290 L276 330 H124 Z" fill="#d6c09c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M118 200 H282" stroke="#b49a72" stroke-width="6"/>
+<rect x="170" y="230" width="60" height="44" rx="4" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M182 250 H218" stroke="#2b2420" stroke-width="3.5" stroke-linecap="round" fill="none"/></g>
+<g transform="translate(420 182) scale(0.62)"><g transform="translate(-55 10)"><path d="M140 150 H240 V300 Q240 325 215 325 H165 Q140 325 140 300 Z" fill="#9db49a" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M240 185 Q285 185 285 225 Q285 265 240 262" stroke="#2b2420" stroke-linecap="round" fill="none" stroke-width="5"/>
+<ellipse cx="190" cy="150" rx="50" ry="10" fill="#7f9a7c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="translate(75 25)"><path d="M140 150 H240 V300 Q240 325 215 325 H165 Q140 325 140 300 Z" fill="#f7f2e8" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M240 185 Q285 185 285 225 Q285 265 240 262" stroke="#2b2420" stroke-linecap="round" fill="none" stroke-width="5"/>
+<ellipse cx="190" cy="150" rx="50" ry="10" fill="#cfc4ab" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g></g>
+<g transform="translate(640 149) scale(0.72)"><path d="M200 230 Q160 170 120 160 Q150 210 200 230 Z" fill="#3e6650" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 230 Q240 150 290 140 Q260 210 200 230 Z" fill="#3e6650" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 235 Q190 150 205 90 Q230 160 200 235 Z" fill="#4f7d63" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M135 225 H265 L250 330 H150 Z" fill="#c4693d" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="125" y="215" width="150" height="30" rx="6" fill="#9c5230" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g transform="translate(870 169) scale(0.66)"><rect x="120" y="80" width="180" height="250" rx="10" fill="#2f3e5c" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="104" y="80" width="30" height="250" rx="8" fill="#222d44" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="255" y="80" width="14" height="250" fill="#a3433b" stroke="#2b2420" stroke-width="3"/>
+<g fill="#f7f2e8" opacity="0.65"><circle cx="160" cy="130" r="3"/><circle cx="184" cy="130" r="3"/><circle cx="208" cy="130" r="3"/><circle cx="232" cy="130" r="3"/><circle cx="160" cy="160" r="3"/><circle cx="184" cy="160" r="3"/><circle cx="208" cy="160" r="3"/><circle cx="232" cy="160" r="3"/><circle cx="160" cy="190" r="3"/><circle cx="184" cy="190" r="3"/><circle cx="208" cy="190" r="3"/><circle cx="232" cy="190" r="3"/><circle cx="160" cy="220" r="3"/><circle cx="184" cy="220" r="3"/><circle cx="208" cy="220" r="3"/><circle cx="232" cy="220" r="3"/><circle cx="160" cy="250" r="3"/><circle cx="184" cy="250" r="3"/><circle cx="208" cy="250" r="3"/><circle cx="232" cy="250" r="3"/></g>
+<path d="M269 330 V360 L262 352 L255 360 V330" fill="#a3433b" stroke="#2b2420" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></g>
+</svg>

@@ -2,21 +2,27 @@
  * Arbor storefront.
  *
  * Every figure on screen comes from the real backend through the gateway:
- *   GET  /api/products       product service — catalogue, prices, live stock
- *   GET  /api/promo-codes    order service   — which codes exist
- *   POST /api/orders         order service   — reserves stock, charges, writes
- *   GET  /api/orders         orders service  — history (READ path, SELECT-only)
- *   GET  /api/orders/:id     orders service  — read-back on confirmation
+ *   GET  /api/products?q&category&minPrice&maxPrice&inStock&minRating&sort
+ *                                       product service — search, filter, sort (server-side)
+ *   GET  /api/products/:id/reviews      orders service  — verified-buyer reviews (read path)
+ *   POST /api/products/:id/reviews      order service   — write a review (verified buyers only)
+ *   GET  /api/products/:id/also-bought  orders service  — co-occurrence in real orders (SQL, no model)
+ *   GET  /api/users/me/wishlist         user service    — the wishlist follows the account
+ *   GET  /api/promo-codes               order service   — which codes exist
+ *   POST /api/orders                    order service   — reserves stock, charges, writes
+ *   GET  /api/orders                    orders service  — history + timeline (READ path, SELECT-only)
+ *   GET  /api/status                    gateway         — the customer status badge
  *
  * There is no mock catalogue and no scripted error anywhere. Both failure paths
  * — the seeded address bug and the payment decline — render whatever the
- * backend actually returned, status code and body included. A hard-coded error
- * string would look identical on screen while proving nothing.
+ * backend actually returned, status code and body included.
  *
  * WHAT IS DELIBERATELY *NOT* DECIDED HERE
  * Prices, the promo discount and the payment outcome are all computed by the
  * order service. This file sends a promo CODE and a currency, never an amount.
  * Anything the browser can edit is a suggestion, not a rule.
+ *
+ * The admin panel lives in /admin.js and is only downloaded by an admin.
  */
 
 const API = '/api';
@@ -33,8 +39,20 @@ const SYMBOL = { USD: '$', INR: '₹' };
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const storage = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  del: (k) => { try { localStorage.removeItem(k); } catch { /* private mode */ } },
+};
+const debounce = (fn, ms) => {
+  let t;
+  return (...a) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...a), ms);
+  };
+};
 
-let currency = localStorage.getItem('arbor-currency') || 'USD';
+let currency = storage.get('arbor-currency') === 'INR' ? 'INR' : 'USD';
 
 /** Format USD cents in the currently displayed currency. */
 function money(usdCents) {
@@ -55,9 +73,17 @@ function chargedMoney(order) {
     : `${sym}${amt.toFixed(2)}`;
 }
 
-const stars = (r) => '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r));
+/** Visual stars (hidden from screen readers) + a spoken rating. */
+function stars(r) {
+  const n = Math.max(0, Math.min(5, Math.round(Number(r) || 0)));
+  return `<span class="stars" aria-hidden="true">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span><span class="sr-only">${Number(r).toFixed(1)} out of 5</span>`;
+}
 
-async function api(path, { method = 'GET', body, token, idempotencyKey } = {}) {
+/**
+ * fetch() wrapper. Never hangs forever: 15 s timeout, so no spinner can spin
+ * indefinitely. Throws only on network failure / timeout.
+ */
+async function api(path, { method = 'GET', body, token, idempotencyKey, timeoutMs = 15000 } = {}) {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: {
@@ -66,6 +92,7 @@ async function api(path, { method = 'GET', body, token, idempotencyKey } = {}) {
       ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
   let data = null;
@@ -77,25 +104,71 @@ async function api(path, { method = 'GET', body, token, idempotencyKey } = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
+let toastTimer;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 4000);
+}
+
 // ---------------------------------------------------------------------------
-// Guest session
+// Modals: one helper so every dialog traps focus, closes on Esc and returns
+// focus to whatever opened it.
+// ---------------------------------------------------------------------------
+const openStack = [];
+function openModal(scrimId, opener = document.activeElement) {
+  const scrim = $(scrimId);
+  if (!scrim.classList.contains('open')) openStack.push({ scrimId, opener });
+  scrim.classList.add('open');
+  const first = scrim.querySelector('[autofocus], input, button, [tabindex="0"]');
+  first?.focus({ preventScroll: true });
+}
+function closeModal(scrimId) {
+  const scrim = $(scrimId);
+  if (!scrim.classList.contains('open')) return;
+  scrim.classList.remove('open');
+  const i = openStack.findIndex((m) => m.scrimId === scrimId);
+  const [entry] = i >= 0 ? openStack.splice(i, 1) : [];
+  entry?.opener?.focus?.({ preventScroll: true });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || !openStack.length) return;
+  const scrim = $(openStack.at(-1).scrimId);
+  const items = [...scrim.querySelectorAll('button, [href], input, select, textarea, [tabindex="0"]')].filter((el) => !el.disabled && el.offsetParent !== null);
+  if (!items.length) return;
+  const [first, last] = [items[0], items.at(-1)];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Session
 //
 // The gateway requires a verified JWT for POST /orders and strips any
 // client-supplied x-user-id, so identity can only come from a token it issued.
-// The design has no sign-in, so a throwaway account is kept in localStorage.
-// The order really is placed by an authenticated user with their own history —
-// the security boundary is preserved rather than weakened to suit the design.
+// By default a throwaway guest account is kept in localStorage. Signing in
+// (e.g. as staff, for the admin panel) replaces it; the ROLE comes from the
+// signed token and is enforced by the gateway, never by this file.
 // ---------------------------------------------------------------------------
 const SESSION_KEY = 'arbor-session';
+let sessionPromise = null;
 
-async function getSession() {
-  const stored = localStorage.getItem(SESSION_KEY);
+async function createSession() {
+  const stored = storage.get(SESSION_KEY);
   if (stored) {
     try {
       const s = JSON.parse(stored);
       // Tokens last an hour. Rather than decode and check expiry, probe a cheap
       // authenticated endpoint: a 401 means we transparently make a new one.
       if ((await api('/users/me', { token: s.token })).ok) return s;
+      // A signed-in (non-guest) account whose token expired: back to guest.
     } catch {
       /* fall through */
     }
@@ -109,160 +182,525 @@ async function getSession() {
   const login = await api('/auth/login', { method: 'POST', body: { email, password } });
   if (!login.ok || !login.data?.token) throw new Error(`could not sign in (${login.status})`);
 
-  const session = { email, token: login.data.token };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  const session = { email, token: login.data.token, role: login.data.role ?? 'customer', guest: true };
+  storage.set(SESSION_KEY, JSON.stringify(session));
   return session;
+}
+
+/** One session for the page; concurrent callers share the same promise. */
+function getSession() {
+  sessionPromise ??= createSession().catch((err) => {
+    sessionPromise = null;
+    throw err;
+  });
+  return sessionPromise;
+}
+
+async function signIn(email, password) {
+  const r = await api('/auth/login', { method: 'POST', body: { email, password } });
+  if (!r.ok || !r.data?.token) return r;
+  const session = { email: email.toLowerCase(), token: r.data.token, role: r.data.role ?? 'customer', guest: false };
+  storage.set(SESSION_KEY, JSON.stringify(session));
+  sessionPromise = Promise.resolve(session);
+  return r;
+}
+
+function signOut() {
+  storage.del(SESSION_KEY);
+  sessionPromise = null;
 }
 
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
-let products = [];
+let products = []; // the FULL catalogue (cart maths, names, stock) — grid results are ids into it
+let gridIds = null; // ids returned by the server for the current filters (null = loading)
+let gridState = 'loading'; // loading | ok | error
 let orders = [];
+let ordersError = null; // HTTP status (0 = network) of the last failed history load, or null
 let promoCodeHints = [];
-let activeCat = 'all';
-let searchTerm = '';
-let sortMode = 'featured';
 let appliedPromo = null; // { code, label } — the DISCOUNT is the server's to compute
+let imageManifest = { images: {} };
+/** Content hash of public/images (set by the server): versioned image URLs are cached for a year. */
+const IMG_V = window.ARBOR_ASSETS?.['/images'] ? `?v=${window.ARBOR_ASSETS['/images']}` : '';
+
+const filters = { category: 'all', q: '', minPrice: '', maxPrice: '', inStock: false, minRating: '', sort: 'featured' };
 
 const cart = new Map(); // productId -> qty
-const wishlist = new Set(JSON.parse(localStorage.getItem('arbor-wishlist') || '[]'));
+const wishlist = new Set(); // server-side (user service); see loadWishlist()
 
 const productById = (id) => products.find((p) => p.id === Number(id));
-const saveWishlist = () => localStorage.setItem('arbor-wishlist', JSON.stringify([...wishlist]));
+const catLabel = (c) => c[0].toUpperCase() + c.slice(1);
 
 // ---------------------------------------------------------------------------
-// Catalogue
+// Images: a real photo when the pipeline produced one (manifest.json), else
+// the product's original SVG illustration. Fixed 1:1 boxes, width/height set,
+// lazy below the fold — no layout shift either way.
 // ---------------------------------------------------------------------------
-async function loadProducts() {
-  const grid = $('grid');
-  const res = await api('/products');
-  grid.setAttribute('aria-busy', 'false');
+function photoFor(p, name) {
+  const m = imageManifest.images?.[p.sku];
+  if (!m) return null;
+  const g = m.gallery?.find((x) => x.name === (name ?? p.sku)) ?? { name: p.sku, widths: m.widths };
+  return { ...g, lqip: m.lqip };
+}
+
+function imgMarkup(p, { sizes = '(max-width: 560px) 50vw, 240px', eager = false, name, alt = p.name } = {}) {
+  const load = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+  const ph = photoFor(p, name);
+  if (ph) {
+    const set = (ext) => ph.widths.map((w) => `/images/photos/${ph.name}-${w}.${ext}${IMG_V} ${w}w`).join(', ');
+    return `<picture>
+      <source type="image/webp" srcset="${set('webp')}" sizes="${sizes}" />
+      <img src="/images/photos/${ph.name}-${ph.widths.at(-1)}.jpg${IMG_V}" srcset="${set('jpg')}" sizes="${sizes}"
+           alt="${esc(alt)}" width="400" height="400" ${load} decoding="async" />
+    </picture>`;
+  }
+  // The parent is captured BEFORE removing the img: remove() detaches the node,
+  // after which this.parentElement is null and the placeholder class silently
+  // never gets added — the bug that made an earlier build show blank tiles.
+  return `<img src="/images/${esc(p.sku)}.svg${IMG_V}" alt="${esc(alt)}" width="400" height="400" ${load} decoding="async"
+       onerror="var b=this.parentElement; this.remove(); if(b) b.classList.add('placeholder');" />`;
+}
+
+/**
+ * Image cell. `inner` is markup rendered on top of the image (the wishlist
+ * heart). Kept with this signature: the checkout code below uses it too.
+ */
+function visual(p, cls, attrs = '', inner = '', opts = {}) {
+  const ph = photoFor(p);
+  const bg = ph?.lqip ? ` lqip" style="background-image:url('${ph.lqip}')` : '';
+  return `<div class="${cls}${bg}" data-sku="${esc(p.sku)}" ${attrs}>${imgMarkup(p, opts)}${inner}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue: search, filter and sort run on the SERVER (one indexed,
+// parameterised query); the browser debounces typing and ignores stale replies.
+// ---------------------------------------------------------------------------
+function filterQuery() {
+  const p = new URLSearchParams();
+  if (filters.q.trim()) p.set('q', filters.q.trim());
+  if (filters.category !== 'all' && filters.category !== 'wishlist') p.set('category', filters.category);
+  // Prices are typed in the DISPLAY currency; the API filters in USD cents.
+  const toCents = (v) => Math.round((Number(v) / RATES[currency]) * 100);
+  if (filters.minPrice !== '' && Number(filters.minPrice) >= 0) p.set('minPrice', toCents(filters.minPrice));
+  if (filters.maxPrice !== '' && Number(filters.maxPrice) > 0) p.set('maxPrice', toCents(filters.maxPrice));
+  if (filters.inStock) p.set('inStock', '1');
+  if (filters.minRating) p.set('minRating', filters.minRating);
+  if (filters.sort !== 'featured') p.set('sort', filters.sort);
+  return p.toString();
+}
+const filtersActive = () =>
+  Boolean(filters.q.trim() || filters.minPrice !== '' || filters.maxPrice !== '' || filters.inStock || filters.minRating || filters.category !== 'all');
+
+/** Merge fresh product rows into the full catalogue (stock, rating change). */
+function mergeProducts(rows) {
+  for (const p of rows) {
+    const i = products.findIndex((x) => x.id === p.id);
+    if (i >= 0) products[i] = p;
+    else products.push(p);
+  }
+}
+
+let searchSeq = 0;
+async function runSearch() {
+  const seq = ++searchSeq;
+  $('grid').setAttribute('aria-busy', 'true');
+  let res;
+  try {
+    res = await api(`/products${filterQuery() ? `?${filterQuery()}` : ''}`);
+  } catch {
+    res = { ok: false, status: 0 };
+  }
+  if (seq !== searchSeq) return; // a newer search already answered
+  $('grid').setAttribute('aria-busy', 'false');
   if (!res.ok || !Array.isArray(res.data)) {
-    grid.innerHTML = `<p class="empty-grid error">Could not load the catalogue (${res.status}). Is the product service running?</p>`;
+    gridState = 'error';
+    renderGrid();
     return;
   }
-  products = res.data;
-  renderTabs();
+  mergeProducts(res.data);
+  gridIds = res.data.map((p) => p.id);
+  gridState = 'ok';
   renderGrid();
+}
+const searchSoon = debounce(runSearch, 250);
+
+/** Full catalogue (for the cart and names) + the current filtered grid. */
+async function loadProducts() {
+  let res;
+  try {
+    res = await api('/products');
+  } catch {
+    res = { ok: false, status: 0 };
+  }
+  if (res.ok && Array.isArray(res.data)) {
+    products = res.data;
+    renderTabs();
+    renderCategoryTiles();
+  }
+  await runSearch();
 }
 
 function renderTabs() {
   // Categories are derived from the data, so adding a product in a new
   // category needs no frontend change.
   const cats = [...new Set(products.map((p) => p.category))].sort();
-  const tabs = [['all', 'All'], ...cats.map((c) => [c, c[0].toUpperCase() + c.slice(1)]), ['wishlist', '♥ Wishlist']];
+  const tabs = [['all', 'All'], ...cats.map((c) => [c, catLabel(c)]), ['wishlist', '♥ Wishlist']];
   $('navTabs').innerHTML = tabs
-    .map(([id, label]) => `<button class="navtab${id === activeCat ? ' active' : ''}" data-cat="${id}">${label}</button>`)
+    .map(([id, label]) => `<button class="navtab" data-cat="${id}" aria-pressed="${id === filters.category}">${label}</button>`)
     .join('');
 }
 
-/**
- * Image cell, falling back to a labelled placeholder when no photo exists.
- * `inner` is markup rendered on top of the image (the wishlist heart).
- */
-function visual(p, cls, attrs = '', inner = '') {
-  // The parent is captured BEFORE removing the img: remove() detaches the node,
-  // after which this.parentElement is null and the placeholder class silently
-  // never gets added — the bug that made an earlier build show blank tiles.
-  return `<div class="${cls}" data-sku="${esc(p.sku)}" ${attrs}>
-    <img src="/images/${esc(p.sku)}.svg" alt="${esc(p.name)}" loading="lazy"
-         onerror="var b=this.parentElement; this.remove(); if(b) b.classList.add('placeholder');" />
-    ${inner}
-  </div>`;
+function renderCategoryTiles() {
+  const cats = [...new Set(products.map((p) => p.category))].sort();
+  $('catTiles').innerHTML = cats
+    .map((c) => `<button class="cat-tile" data-cat="${c}" aria-pressed="${filters.category === c}">
+        <img src="/images/cat-${esc(c)}.svg${IMG_V}" alt="" width="600" height="360" loading="lazy" decoding="async"
+             onerror="this.remove()" />
+        <span>${esc(catLabel(c))}</span>
+      </button>`)
+    .join('');
 }
 
-function visibleProducts() {
-  let list = products.filter((p) => {
-    if (activeCat === 'wishlist') return wishlist.has(p.id);
-    if (activeCat !== 'all' && p.category !== activeCat) return false;
-    if (searchTerm && !p.name.toLowerCase().includes(searchTerm.toLowerCase())) return false;
-    return true;
-  });
-  // Sorting runs on the real list from the API, including the real rating.
-  if (sortMode === 'price-asc') list = [...list].sort((a, b) => a.price_cents - b.price_cents);
-  if (sortMode === 'price-desc') list = [...list].sort((a, b) => b.price_cents - a.price_cents);
-  if (sortMode === 'rating') list = [...list].sort((a, b) => Number(b.rating) - Number(a.rating));
-  return list;
+function setCategory(cat) {
+  filters.category = cat;
+  renderTabs();
+  renderCategoryTiles();
+  syncClearButton();
+  if (cat === 'wishlist') renderGrid();
+  else runSearch();
+}
+
+function syncClearButton() {
+  $('clearFilters').hidden = !filtersActive();
+}
+
+function skeletonCards(n = 8) {
+  return Array.from({ length: n }, () => `<article class="card is-skeleton" aria-hidden="true">
+      <div class="card-visual skeleton"></div>
+      <div class="card-body"><div class="sk-line skeleton w40"></div><div class="sk-line skeleton w80"></div>
+        <div class="sk-line skeleton w60"></div><div class="sk-btn skeleton"></div></div>
+    </article>`).join('');
 }
 
 function renderGrid() {
-  const list = visibleProducts();
   const grid = $('grid');
+  const count = $('resultCount');
+  if (gridState === 'error') {
+    grid.innerHTML = `<div class="empty-grid error" role="alert">
+        <p>We can't load the catalogue right now — our team has been alerted.</p>
+        <button class="btn btn-ghost" id="retryGrid">Try again</button></div>`;
+    count.textContent = '';
+    $('retryGrid').addEventListener('click', () => {
+      gridState = 'loading';
+      renderGrid();
+      loadProducts();
+    });
+    return;
+  }
+  if (gridState === 'loading' || gridIds === null) {
+    grid.innerHTML = skeletonCards();
+    count.textContent = 'Loading products…';
+    return;
+  }
+  const list = filters.category === 'wishlist'
+    ? products.filter((p) => wishlist.has(p.id))
+    : gridIds.map(productById).filter(Boolean);
+  count.textContent = filters.category === 'wishlist'
+    ? `${list.length} saved item${list.length === 1 ? '' : 's'}`
+    : `${list.length} product${list.length === 1 ? '' : 's'}${filtersActive() ? ' match your filters' : ''}`;
   if (!list.length) {
-    grid.innerHTML = `<p class="empty-grid">${
-      activeCat === 'wishlist' ? 'Nothing saved yet — tap the heart on a product.' : 'No products match.'
-    }</p>`;
+    grid.innerHTML = filters.category === 'wishlist'
+      ? '<div class="empty-grid"><p>Nothing saved yet — tap the heart on a product.</p></div>'
+      : '<div class="empty-grid"><p>No products match those filters.</p><button class="btn btn-ghost" id="emptyClear">Clear filters</button></div>';
+    $('emptyClear')?.addEventListener('click', clearFilters);
     return;
   }
   grid.innerHTML = list
-    .map((p) => {
+    .map((p, i) => {
       const out = p.stock <= 0;
       const wished = wishlist.has(p.id);
       const heart = `<button class="wish-btn${wished ? ' active' : ''}" data-wish="${p.id}"
-          aria-label="${wished ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${wished}">${wished ? '♥' : '♡'}</button>`;
+          aria-label="${wished ? 'Remove' : 'Save'} ${esc(p.name)} ${wished ? 'from' : 'to'} wishlist" aria-pressed="${wished}">${wished ? '♥' : '♡'}</button>`;
       return `<article class="card">
-        ${visual(p, 'card-visual', `data-qv="${p.id}"`, heart)}
+        ${visual(p, 'card-visual', `data-qv="${p.id}"`, heart, { eager: i < 4 })}
         <div class="card-body">
           <div class="card-tag">${esc(p.category)}</div>
-          <div class="card-name">${esc(p.name)}</div>
-          <div class="card-rating">${stars(p.rating)} <b>${p.rating}</b> (${p.review_count})</div>
+          <h3 class="card-name"><button data-qv="${p.id}">${esc(p.name)}</button></h3>
+          <div class="card-rating">${stars(p.rating)} <b>${Number(p.rating).toFixed(1)}</b> (${p.review_count})</div>
           <div class="card-price">${money(p.price_cents)}</div>
-          <div class="card-stock${p.stock <= 5 ? ' low' : ''}">${out ? 'Out of stock' : `${p.stock} in stock`}</div>
-          <button class="card-add" data-id="${p.id}" ${out ? 'disabled' : ''}>${out ? 'Unavailable' : 'Add to cart'}</button>
+          <div class="card-stock${p.stock > 0 && p.stock <= 5 ? ' low' : ''}">${out ? 'Out of stock' : p.stock <= 5 ? `Only ${p.stock} left` : `${p.stock} in stock`}</div>
+          <button class="card-add" data-id="${p.id}" ${out ? 'disabled' : ''} aria-label="${out ? `Unavailable: ${esc(p.name)}` : `Add to cart: ${esc(p.name)}`}">${out ? 'Unavailable' : 'Add to cart'}</button>
         </div>
       </article>`;
     })
     .join('');
 }
 
-function toggleWish(id) {
-  const n = Number(id);
-  if (wishlist.has(n)) wishlist.delete(n);
-  else wishlist.add(n);
-  saveWishlist();
+function clearFilters() {
+  Object.assign(filters, { category: 'all', q: '', minPrice: '', maxPrice: '', inStock: false, minRating: '' });
+  $('searchInput').value = '';
+  $('minPrice').value = '';
+  $('maxPrice').value = '';
+  $('inStock').checked = false;
+  $('minRating').value = '';
+  setCategory('all');
+}
+
+// ---------------------------------------------------------------------------
+// Wishlist — stored by the user service, so it follows the account. Updates
+// are optimistic and roll back (with a message) if the server says no.
+// ---------------------------------------------------------------------------
+async function loadWishlist() {
+  try {
+    const s = await getSession();
+    const r = await api('/users/me/wishlist', { token: s.token });
+    if (!r.ok) return;
+    wishlist.clear();
+    for (const id of r.data.product_ids ?? []) wishlist.add(id);
+    // One-time move of a wishlist saved by the old, browser-only version.
+    const legacy = JSON.parse(storage.get('arbor-wishlist') || '[]');
+    for (const id of legacy) {
+      if (!wishlist.has(id) && (await api(`/users/me/wishlist/${id}`, { method: 'PUT', token: s.token })).ok) wishlist.add(id);
+    }
+    storage.del('arbor-wishlist');
+  } catch {
+    /* the hearts just start empty */
+  }
   updateBadges();
-  renderGrid();
+  syncHearts();
+}
+
+async function toggleWish(id) {
+  const n = Number(id);
+  const had = wishlist.has(n);
+  if (had) wishlist.delete(n);
+  else wishlist.add(n);
+  updateBadges();
+  syncHearts();
   if ($('qvScrim').classList.contains('open') && qvCurrent === n) updateQvWish();
+  try {
+    const s = await getSession();
+    const r = await api(`/users/me/wishlist/${n}`, { method: had ? 'DELETE' : 'PUT', token: s.token });
+    if (!r.ok) throw new Error(String(r.status));
+  } catch {
+    if (had) wishlist.add(n);
+    else wishlist.delete(n);
+    updateBadges();
+    syncHearts();
+    if (qvCurrent === n) updateQvWish();
+    toast("We couldn't update your wishlist — please try again.");
+  }
+}
+
+/** Update the hearts in place (no grid rebuild) after the wishlist changes. */
+function syncHearts() {
+  if (filters.category === 'wishlist') return renderGrid();
+  document.querySelectorAll('#grid [data-wish]').forEach((b) => {
+    const p = productById(b.dataset.wish);
+    const on = wishlist.has(Number(b.dataset.wish));
+    b.classList.toggle('active', on);
+    b.textContent = on ? '♥' : '♡';
+    b.setAttribute('aria-pressed', String(on));
+    if (p) b.setAttribute('aria-label', `${on ? 'Remove' : 'Save'} ${p.name} ${on ? 'from' : 'to'} wishlist`);
+  });
 }
 
 function updateBadges() {
-  const set = (id, n) => {
+  const set = (id, btnId, n, label) => {
     const el = $(id);
     el.textContent = n;
     el.hidden = n === 0;
+    $(btnId).setAttribute('aria-label', n ? `${label}, ${n} item${n === 1 ? '' : 's'}` : label);
   };
-  set('cartCount', [...cart.values()].reduce((a, b) => a + b, 0));
-  set('wishCount', wishlist.size);
-  set('ordersCount', orders.length);
+  set('cartCount', 'cartBtn', [...cart.values()].reduce((a, b) => a + b, 0), 'Open cart');
+  set('wishCount', 'wishBtn', wishlist.size, 'Wishlist');
+  set('ordersCount', 'ordersBtn', orders.length, 'Order history');
 }
 
 // ---------------------------------------------------------------------------
-// Quick view — uses data already fetched for the grid, no extra API call
+// Product page: gallery + zoom, live stock, delivery estimate, reviews,
+// "customers also bought". Opens over the shop (no navigation, no reload).
 // ---------------------------------------------------------------------------
 let qvCurrent = null;
+
+/** Business-day delivery window (Mon–Fri), 3–5 days out. An estimate, labelled as one. */
+function deliveryWindow(from = new Date()) {
+  const add = (n) => {
+    const d = new Date(from);
+    while (n > 0) {
+      d.setDate(d.getDate() + 1);
+      if (d.getDay() !== 0 && d.getDay() !== 6) n--;
+    }
+    return d;
+  };
+  const f = (d) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${f(add(3))} – ${f(add(5))}`;
+}
+
+function stockIndicator(p) {
+  if (p.stock <= 0) return ['out', 'Out of stock'];
+  if (p.stock <= 5) return ['low', `Only ${p.stock} left — order soon`];
+  return ['in', 'In stock'];
+}
+
+function setGalleryImage(p, name) {
+  const vis = $('qvVisual');
+  vis.classList.remove('placeholder', 'zoomed');
+  vis.setAttribute('aria-pressed', 'false');
+  vis.dataset.sku = p.sku;
+  vis.innerHTML = imgMarkup(p, { eager: true, sizes: '(max-width: 860px) 100vw, 440px', name, alt: p.name });
+  document.querySelectorAll('#qvThumbs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.name === (name ?? p.sku))));
+}
 
 function openQuickView(id) {
   const p = productById(id);
   if (!p) return;
   qvCurrent = p.id;
   $('qvTitle').textContent = p.name;
-  // Re-fill the existing node rather than replacing it, so the element id and
-  // its event wiring survive; the placeholder class is cleared each time.
-  const vis = $('qvVisual');
-  vis.classList.remove('placeholder');
-  vis.dataset.sku = p.sku;
-  vis.innerHTML = `<img src="/images/${esc(p.sku)}.svg" alt="${esc(p.name)}"
-      onerror="var b=this.parentElement; this.remove(); if(b) b.classList.add('placeholder');" />`;
-  $('qvRating').textContent = `${stars(p.rating)} ${p.rating} (${p.review_count} reviews)`;
+  const gallery = imageManifest.images?.[p.sku]?.gallery ?? [];
+  $('qvThumbs').innerHTML = gallery.length > 1
+    ? gallery.map((g, i) => `<button data-name="${esc(g.name)}" aria-label="Show image ${i + 1} of ${gallery.length}" aria-pressed="${i === 0}">
+        ${imgMarkup(p, { name: g.name, sizes: '64px', alt: '' })}</button>`).join('')
+    : '';
+  setGalleryImage(p);
+  $('qvRating').innerHTML = `${stars(p.rating)} <b>${Number(p.rating).toFixed(1)}</b> (${p.review_count} reviews)`;
   $('qvPrice').textContent = money(p.price_cents);
+  const [cls, text] = stockIndicator(p);
+  $('qvStock').className = `pdp-stock ${cls}`;
+  $('qvStock').textContent = text;
+  $('qvDelivery').textContent = p.stock > 0 ? `Estimated delivery ${deliveryWindow()} (3–5 working days)` : '';
   $('qvDesc').textContent = p.description || '';
   $('qvNote').textContent = '';
+  $('qvAdd').disabled = p.stock <= 0;
   updateQvWish();
-  $('qvScrim').classList.add('open');
+  openModal('qvScrim');
+  loadAlsoBought(p);
+  loadReviews(p);
 }
-const updateQvWish = () => ($('qvWish').textContent = wishlist.has(qvCurrent) ? '♥ Saved' : '♡ Save');
-const closeQv = () => $('qvScrim').classList.remove('open');
+const updateQvWish = () => {
+  const on = wishlist.has(qvCurrent);
+  $('qvWish').textContent = on ? '♥ Saved' : '♡ Save';
+  $('qvWish').setAttribute('aria-pressed', String(on));
+};
+const closeQv = () => {
+  closeModal('qvScrim');
+  qvCurrent = null;
+};
+
+function miniCard(p) {
+  return `<button class="mini-card" data-open="${p.id}" aria-label="${esc(p.name)}, ${money(p.price_cents)}">
+      <span class="mv">${imgMarkup(p, { sizes: '120px', alt: '' })}</span>
+      <span>${esc(p.name)}</span><small>${money(p.price_cents)}</small></button>`;
+}
+
+async function loadAlsoBought(p) {
+  const grid = $('alsoGrid');
+  grid.innerHTML = Array.from({ length: 4 }, () => '<div class="mini-card skeleton" style="aspect-ratio:3/4"></div>').join('');
+  let data = null;
+  try {
+    const r = await api(`/products/${p.id}/also-bought`);
+    if (r.ok) data = r.data;
+  } catch {
+    /* fall back below */
+  }
+  if (qvCurrent !== p.id) return;
+  // Real co-occurrence first; then bestsellers in the same category, then any
+  // bestseller, then (if the service is down) same-category by rating.
+  const picked = [];
+  const add = (id) => {
+    const q = productById(id);
+    if (q && q.id !== p.id && !picked.includes(q) && picked.length < 4) picked.push(q);
+  };
+  (data?.items ?? []).forEach((i) => add(i.product_id));
+  const together = picked.length;
+  const fallback = (data?.fallback ?? []).map((i) => productById(i.product_id)).filter(Boolean);
+  fallback.filter((q) => q.category === p.category).forEach((q) => add(q.id));
+  fallback.forEach((q) => add(q.id));
+  products.filter((q) => q.category === p.category).sort((a, b) => b.rating - a.rating).forEach((q) => add(q.id));
+  $('alsoTitle').textContent = together ? 'Customers also bought' : `Popular in ${catLabel(p.category)}`;
+  grid.innerHTML = picked.map(miniCard).join('');
+  $('alsoSection').hidden = picked.length === 0;
+}
+
+function reviewForm(p, mine) {
+  const r = mine?.rating ?? 0;
+  return `<form class="review-form" id="reviewForm" novalidate>
+      <fieldset class="star-input"><legend>${mine ? 'Update your review' : 'Your rating'}</legend>
+        ${[1, 2, 3, 4, 5].map((n) => `<input type="radio" name="rating" id="rs${n}" value="${n}" ${n === r ? 'checked' : ''} />
+          <label for="rs${n}" class="${n <= r ? 'on' : ''}" title="${n} star${n > 1 ? 's' : ''}">★<span class="sr-only">${n} star${n > 1 ? 's' : ''}</span></label>`).join('')}
+      </fieldset>
+      <div class="field"><label for="rvTitle">Title</label><input id="rvTitle" maxlength="120" value="${esc(mine?.title ?? '')}" /></div>
+      <div class="field"><label for="rvBody">Review</label><textarea id="rvBody" maxlength="2000">${esc(mine?.body ?? '')}</textarea></div>
+      <div class="form-error" id="rvError" role="alert"></div>
+      <button class="btn btn-primary" type="submit">${mine ? 'Update review' : 'Post review'}</button>
+    </form>`;
+}
+
+async function loadReviews(p) {
+  const box = $('reviewsBox');
+  box.innerHTML = '<div class="sk-line skeleton w60"></div><div class="sk-line skeleton w80"></div><div class="sk-line skeleton w40"></div>';
+  let r;
+  try {
+    const s = await getSession().catch(() => null);
+    r = await api(`/products/${p.id}/reviews`, { token: s?.token });
+  } catch {
+    r = { ok: false };
+  }
+  if (qvCurrent !== p.id) return;
+  if (!r.ok) {
+    box.innerHTML = '<p class="muted small">Reviews are unavailable right now — please check back shortly.</p>';
+    return;
+  }
+  const { reviews = [], can_review: canReview, verified } = r.data;
+  const mine = reviews.find((x) => x.mine);
+  const summary = verified?.count
+    ? `<p class="small"><span class="verified">✓ Verified buyers</span> ${stars(verified.average)} <b>${Number(verified.average).toFixed(1)}</b> from ${verified.count} review${verified.count === 1 ? '' : 's'} · overall ${Number(p.rating).toFixed(1)} (${p.review_count})</p>`
+    : '<p class="small muted">No verified-buyer reviews yet.</p>';
+  const list = reviews.map((x) => `<article class="review">
+      <div class="review-head">${stars(x.rating)} <b>${esc(x.title || 'No title')}</b>
+        <span class="verified">✓ ${esc(x.author)}</span><span class="muted small">${new Date(x.created_at).toLocaleDateString('en-GB')}</span></div>
+      ${x.body ? `<p>${esc(x.body)}</p>` : ''}
+    </article>`).join('');
+  box.innerHTML = summary + list + (canReview ? reviewForm(p, mine) : '<p class="small muted">Only customers who have bought this item can review it.</p>');
+  const form = $('reviewForm');
+  if (!form) return;
+  form.addEventListener('change', (e) => {
+    if (e.target.name !== 'rating') return;
+    const v = Number(e.target.value);
+    form.querySelectorAll('.star-input label').forEach((l, i) => l.classList.toggle('on', i < v));
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const rating = Number(form.querySelector('input[name="rating"]:checked')?.value);
+    if (!rating) {
+      $('rvError').textContent = 'Choose a star rating.';
+      return;
+    }
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      const s = await getSession();
+      const res = await api(`/products/${p.id}/reviews`, {
+        method: 'POST', token: s.token, body: { rating, title: $('rvTitle').value, body: $('rvBody').value },
+      });
+      if (!res.ok) {
+        $('rvError').textContent = res.data?.error ?? `Could not post your review (${res.status}).`;
+        btn.disabled = false;
+        return;
+      }
+      if (res.data.product) mergeProducts([{ ...p, ...res.data.product }]);
+      toast('Thanks — your review is live.');
+      renderGrid();
+      const fresh = productById(p.id);
+      $('qvRating').innerHTML = `${stars(fresh.rating)} <b>${Number(fresh.rating).toFixed(1)}</b> (${fresh.review_count} reviews)`;
+      loadReviews(fresh);
+    } catch {
+      $('rvError').textContent = 'Could not reach the shop — please try again.';
+      btn.disabled = false;
+    }
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Cart
@@ -629,7 +1067,7 @@ let step = 'cart';
 
 function openDrawer() {
   $('drawer').classList.add('open');
-  $('drawer').setAttribute('aria-hidden', 'false');
+  $('drawer').inert = false; // closed drawer is inert: nothing inside can take focus
   $('scrim').classList.add('open');
   setStep('cart');
   // Pick up stock bought by anyone else since the page loaded.
@@ -637,7 +1075,7 @@ function openDrawer() {
 }
 function closeDrawer() {
   $('drawer').classList.remove('open');
-  $('drawer').setAttribute('aria-hidden', 'true');
+  $('drawer').inert = true;
   $('scrim').classList.remove('open');
 }
 
@@ -889,23 +1327,51 @@ async function showConfirmation(orderId, token) {
 }
 
 // ---------------------------------------------------------------------------
-// Order history — from the READ service, so it survives a refresh
+// Order history — from the READ service, so it survives a refresh. A failed
+// load is SAID, never shown as "No orders yet" (a silent failure is the worst
+// kind: the customer thinks their orders are gone).
 // ---------------------------------------------------------------------------
 async function loadOrders() {
   try {
     const session = await getSession();
     const res = await api('/orders?limit=50', { token: session.token });
-    orders = res.ok ? (res.data.orders ?? []) : [];
+    if (res.ok) {
+      orders = res.data.orders ?? [];
+      ordersError = null;
+    } else {
+      ordersError = res.status;
+    }
   } catch {
-    orders = [];
+    ordersError = 0;
   }
   updateBadges();
 }
 
+function timelineMarkup(o) {
+  const t = o.timeline;
+  if (!t?.steps) return '';
+  const terminal = t.steps.some((s) => s.status === 'cancelled' || s.status === 'refunded');
+  const at = (iso) => (iso ? `<time datetime="${esc(iso)}">${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</time>` : '');
+  return `<ol class="timeline${terminal ? ' has-terminal' : ''}" aria-label="Order progress">
+      ${t.steps.map((s) => `<li class="${s.done ? 'done' : ''}${s.status === 'cancelled' || s.status === 'refunded' ? ' terminal' : ''}">
+        ${esc(s.label)}${s.done ? '<span class="sr-only"> (done)</span>' : ''}${at(s.done ? s.at : null)}</li>`).join('')}
+    </ol>`;
+}
+
 function renderOrders() {
   const list = $('ordersList');
+  if (ordersError !== null) {
+    list.innerHTML = `<div class="state-box error" role="alert">
+        <div class="state-icon" aria-hidden="true">⚠</div>
+        <h3>We can't load your orders right now</h3>
+        <p>Our team has been alerted. Your orders are safe — this is a display problem, and it usually clears within minutes.</p>
+        <button class="btn btn-ghost" id="ordersRetry">Try again</button>
+      </div>`;
+    $('ordersRetry').addEventListener('click', showOrders);
+    return;
+  }
   if (!orders.length) {
-    list.innerHTML = '<div class="empty-cart">No orders yet.</div>';
+    list.innerHTML = '<div class="state-box"><div class="state-icon" aria-hidden="true">📦</div><h3>No orders yet</h3><p>When you place an order it will appear here, with its delivery progress.</p></div>';
     return;
   }
   list.innerHTML = orders
@@ -917,12 +1383,140 @@ function renderOrders() {
       const differs = o.currency !== currency;
       return `<div class="order-item">
         <div class="on">Order #${o.id} · ${chargedMoney(o)}</div>
-        <div class="om">${when} · ${esc(o.status)}${o.promo_code ? ` · ${esc(o.promo_code)}` : ''}</div>
+        <div class="om">${when} · ${esc(o.status === 'pending' ? 'placed' : o.status)}${o.promo_code ? ` · ${esc(o.promo_code)}` : ''}</div>
         ${differs ? `<div class="oc">charged in ${esc(o.currency)} at ${Number(o.fx_rate)} per USD — ${money(o.total_cents)} at today's display rate</div>` : ''}
+        ${timelineMarkup(o)}
       </div>`;
     })
-    .join('');
+    .join('') + '<p class="sim-note">Delivery progress is a simulated fulfilment timeline for this demo shop.</p>';
 }
+
+async function showOrders() {
+  $('ordersList').innerHTML = '<div aria-busy="true">' + '<div class="sk-line skeleton w60"></div><div class="sk-line skeleton w80"></div><div class="sk-btn skeleton"></div>'.repeat(2) + '</div>';
+  if (!$('ordersScrim').classList.contains('open')) openModal('ordersScrim');
+  await loadOrders();
+  renderOrders();
+}
+
+// ---------------------------------------------------------------------------
+// System status badge — the same health the ops dashboard watches, reduced to
+// customer language by the gateway. Polled every 15 s while the tab is visible.
+// ---------------------------------------------------------------------------
+let lastStatus = null;
+async function refreshStatus() {
+  let s;
+  try {
+    const r = await api('/status', { timeoutMs: 5000 });
+    s = r.ok ? r.data : null;
+  } catch {
+    s = null;
+  }
+  const badge = $('statusBadge');
+  const level = s?.level ?? 'unknown';
+  badge.dataset.level = level;
+  $('statusText').textContent = s
+    ? level === 'green' ? 'All systems operational' : level === 'amber' ? 'Some features degraded' : 'Service disruption'
+    : 'Status unavailable';
+  badge.setAttribute('aria-label', `System status: ${s ? s.message : 'unavailable'}`);
+  lastStatus = s;
+  if (!$('statusPop').hidden) renderStatusPop();
+}
+function renderStatusPop() {
+  const s = lastStatus;
+  $('statusPop').innerHTML = s
+    ? `<b>${esc(s.message)}</b><ul>${s.features.map((f) => `<li><span>${esc(f.name)}</span><span class="${f.ok ? 'ok' : 'bad'}">${f.ok ? 'Working' : 'Problem'}</span></li>`).join('')}</ul>
+       <p class="small muted">Checked ${new Date(s.checked_at).toLocaleTimeString('en-GB')}</p>`
+    : '<b>Status is unavailable right now.</b>';
+}
+$('statusBadge').addEventListener('click', () => {
+  const pop = $('statusPop');
+  pop.hidden = !pop.hidden;
+  $('statusBadge').setAttribute('aria-expanded', String(!pop.hidden));
+  if (!pop.hidden) renderStatusPop();
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#statusPop, #statusBadge')) {
+    $('statusPop').hidden = true;
+    $('statusBadge').setAttribute('aria-expanded', 'false');
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Account + admin (admin code is only downloaded by an admin)
+// ---------------------------------------------------------------------------
+async function syncAccount() {
+  let s = null;
+  try {
+    s = await getSession();
+  } catch {
+    /* offline: stay a guest */
+  }
+  const signedIn = s && !s.guest;
+  $('accountBtn').textContent = signedIn ? 'Sign out' : 'Sign in';
+  $('accountBtn').setAttribute('aria-label', signedIn ? `Sign out ${s.email}` : 'Sign in');
+  $('adminBtn').hidden = s?.role !== 'admin';
+}
+
+$('accountBtn').addEventListener('click', async () => {
+  const s = await getSession().catch(() => null);
+  if (s && !s.guest) {
+    signOut();
+    cart.clear();
+    orders = [];
+    toast('Signed out.');
+    await Promise.all([syncAccount(), loadWishlist(), loadOrders()]);
+    return;
+  }
+  $('signinError').textContent = '';
+  openModal('signinScrim');
+});
+$('signinForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('siEmail').value.trim();
+  const password = $('siPassword').value;
+  if (!email || !password) {
+    $('signinError').textContent = 'Enter your email and password.';
+    return;
+  }
+  $('signinSubmit').disabled = true;
+  try {
+    const r = await signIn(email, password);
+    if (!r.ok) {
+      $('signinError').textContent = r.status === 401 ? 'Email or password is incorrect.' : `Sign-in failed (${r.status}).`;
+      return;
+    }
+    $('siPassword').value = '';
+    closeModal('signinScrim');
+    toast(r.data.role === 'admin' ? 'Signed in — admin tools are available.' : 'Signed in.');
+    await Promise.all([syncAccount(), loadWishlist(), loadOrders()]);
+  } catch {
+    $('signinError').textContent = 'Could not reach the shop — please try again.';
+  } finally {
+    $('signinSubmit').disabled = false;
+  }
+});
+$('signinClose').addEventListener('click', () => closeModal('signinScrim'));
+
+let adminModule = null;
+$('adminBtn').addEventListener('click', async () => {
+  openModal('adminScrim');
+  $('adminRoot').innerHTML = '<div class="sk-line skeleton w60"></div><div class="sk-btn skeleton"></div>';
+  try {
+    // Code-split: only an admin ever downloads this. Versioned URL = cacheable forever.
+    const v = window.ARBOR_ASSETS?.['/admin.js'];
+    adminModule ??= await import(`/admin.js${v ? `?v=${v}` : ''}`);
+    const s = await getSession();
+    await adminModule.mount($('adminRoot'), {
+      api, token: s.token, esc, money, products: () => products, toast,
+      onStockChange: async () => {
+        await loadProducts();
+      },
+    });
+  } catch (err) {
+    $('adminRoot').innerHTML = `<div class="state-box error" role="alert"><h3>Admin tools could not load</h3><p>${esc(err.message)}</p></div>`;
+  }
+});
+$('adminClose').addEventListener('click', () => closeModal('adminScrim'));
 
 // ---------------------------------------------------------------------------
 // Wiring
@@ -945,19 +1539,46 @@ $('grid').addEventListener('click', (e) => {
 
 $('navTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('.navtab');
-  if (!btn) return;
-  activeCat = btn.dataset.cat;
-  renderTabs();
-  renderGrid();
+  if (btn) setCategory(btn.dataset.cat);
+});
+$('catTiles').addEventListener('click', (e) => {
+  const tile = e.target.closest('.cat-tile');
+  if (!tile) return;
+  setCategory(filters.category === tile.dataset.cat ? 'all' : tile.dataset.cat);
+  $('shop').focus({ preventScroll: true });
+  $('shop').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('searchInput').addEventListener('input', (e) => {
-  searchTerm = e.target.value;
-  renderGrid();
+  filters.q = e.target.value;
+  syncClearButton();
+  if (filters.category === 'wishlist') setCategory('all');
+  else searchSoon();
 });
 $('sortSelect').addEventListener('change', (e) => {
-  sortMode = e.target.value;
-  renderGrid();
+  filters.sort = e.target.value;
+  runSearch();
 });
+$('minPrice').addEventListener('input', (e) => {
+  filters.minPrice = e.target.value;
+  syncClearButton();
+  searchSoon();
+});
+$('maxPrice').addEventListener('input', (e) => {
+  filters.maxPrice = e.target.value;
+  syncClearButton();
+  searchSoon();
+});
+$('inStock').addEventListener('change', (e) => {
+  filters.inStock = e.target.checked;
+  syncClearButton();
+  runSearch();
+});
+$('minRating').addEventListener('change', (e) => {
+  filters.minRating = e.target.value;
+  syncClearButton();
+  runSearch();
+});
+$('clearFilters').addEventListener('click', clearFilters);
 
 $('cartList').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-d]');
@@ -1003,35 +1624,74 @@ const fillCard = (pan) => {
 $('declineCard').addEventListener('click', () => fillCard('4000 0000 0000 0002'));
 $('approveCard').addEventListener('click', () => fillCard('4242 4242 4242 4242'));
 
+// Product page
 $('qvClose').addEventListener('click', closeQv);
 $('qvScrim').addEventListener('click', (e) => {
   if (e.target.id === 'qvScrim') closeQv();
+  const open = e.target.closest('[data-open]');
+  if (open) openQuickView(open.dataset.open);
 });
 $('qvWish').addEventListener('click', () => toggleWish(qvCurrent));
 $('qvAdd').addEventListener('click', () => {
   // Stay open on failure so the stock message in the modal is actually seen.
   if (addToCart(qvCurrent)) closeQv();
 });
+$('qvThumbs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-name]');
+  if (b) setGalleryImage(productById(qvCurrent), b.dataset.name);
+});
+// Zoom: click / Enter toggles a 2.2x view centred on the pointer.
+const qvVis = $('qvVisual');
+qvVis.tabIndex = 0;
+qvVis.setAttribute('role', 'button');
+qvVis.setAttribute('aria-label', 'Zoom image');
+const toggleZoom = (e) => {
+  const on = !qvVis.classList.contains('zoomed');
+  if (on && e?.clientX !== undefined) {
+    const r = qvVis.getBoundingClientRect();
+    qvVis.style.setProperty('--zx', `${((e.clientX - r.left) / r.width) * 100}%`);
+    qvVis.style.setProperty('--zy', `${((e.clientY - r.top) / r.height) * 100}%`);
+  }
+  qvVis.classList.toggle('zoomed', on);
+  qvVis.setAttribute('aria-pressed', String(on));
+};
+qvVis.addEventListener('click', toggleZoom);
+qvVis.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    toggleZoom();
+  }
+});
+qvVis.addEventListener('mousemove', (e) => {
+  if (!qvVis.classList.contains('zoomed')) return;
+  const r = qvVis.getBoundingClientRect();
+  qvVis.style.setProperty('--zx', `${((e.clientX - r.left) / r.width) * 100}%`);
+  qvVis.style.setProperty('--zy', `${((e.clientY - r.top) / r.height) * 100}%`);
+});
 
 $('wishBtn').addEventListener('click', () => {
-  activeCat = 'wishlist';
-  renderTabs();
-  renderGrid();
+  setCategory('wishlist');
+  $('shop').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-$('ordersBtn').addEventListener('click', async () => {
-  await loadOrders();
-  renderOrders();
-  $('ordersScrim').classList.add('open');
-});
-$('ordersClose').addEventListener('click', () => $('ordersScrim').classList.remove('open'));
-$('ordersScrim').addEventListener('click', (e) => {
-  if (e.target.id === 'ordersScrim') $('ordersScrim').classList.remove('open');
-});
+$('ordersBtn').addEventListener('click', showOrders);
+$('ordersClose').addEventListener('click', () => closeModal('ordersScrim'));
+['ordersScrim', 'signinScrim', 'adminScrim'].forEach((id) => $(id).addEventListener('click', (e) => {
+  if (e.target.id === id) closeModal(id);
+}));
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  closeQv();
-  $('ordersScrim').classList.remove('open');
+  if (!$('statusPop').hidden) {
+    $('statusPop').hidden = true;
+    $('statusBadge').setAttribute('aria-expanded', 'false');
+    return;
+  }
+  const top = openStack.at(-1);
+  if (top) {
+    if (top.scrimId === 'qvScrim') closeQv();
+    else closeModal(top.scrimId);
+    return;
+  }
   closeDrawer();
 });
 
@@ -1040,16 +1700,20 @@ $('currencyToggle').addEventListener('click', (e) => {
   const btn = e.target.closest('.cur-btn');
   if (!btn) return;
   currency = btn.dataset.cur;
-  localStorage.setItem('arbor-currency', currency);
-  document.querySelectorAll('.cur-btn').forEach((b) => b.classList.toggle('active', b.dataset.cur === currency));
+  storage.set('arbor-currency', currency);
+  document.querySelectorAll('.cur-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cur === currency);
+    b.setAttribute('aria-pressed', String(b.dataset.cur === currency));
+  });
   renderGrid();
   if ($('drawer').classList.contains('open') && step === 'cart') renderCart();
-  if ($('qvScrim').classList.contains('open') && qvCurrent) openQuickView(qvCurrent);
+  if ($('qvScrim').classList.contains('open') && qvCurrent) $('qvPrice').textContent = money(productById(qvCurrent).price_cents);
   if ($('ordersScrim').classList.contains('open')) renderOrders();
+  if (filters.minPrice !== '' || filters.maxPrice !== '') runSearch(); // the typed bounds are in the display currency
 });
 
 // Theme: explicit choice wins, then the OS preference (handled in CSS).
-const storedTheme = localStorage.getItem('arbor-theme');
+const storedTheme = storage.get('arbor-theme');
 if (storedTheme) document.documentElement.dataset.theme = storedTheme;
 $('themeBtn').addEventListener('click', () => {
   const root = document.documentElement;
@@ -1057,14 +1721,21 @@ $('themeBtn').addEventListener('click', () => {
     root.dataset.theme === 'dark' ||
     (!root.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
   root.dataset.theme = isDark ? 'light' : 'dark';
-  localStorage.setItem('arbor-theme', root.dataset.theme);
+  storage.set('arbor-theme', root.dataset.theme);
 });
 
 const dash = new URLSearchParams(location.search).get('dashboard');
 if (dash) $('systemLink').href = dash;
 
 // ---- boot ----
-document.querySelectorAll('.cur-btn').forEach((b) => b.classList.toggle('active', b.dataset.cur === currency));
+document.querySelectorAll('.cur-btn').forEach((b) => {
+  b.classList.toggle('active', b.dataset.cur === currency);
+  b.setAttribute('aria-pressed', String(b.dataset.cur === currency));
+});
+renderGrid(); // skeletons immediately, same size as the cards (no layout shift)
+imageManifest = await fetch('/images/manifest.json')
+  .then((r) => (r.ok ? r.json() : { images: {} }))
+  .catch(() => ({ images: {} }));
 await loadProducts();
 api('/promo-codes')
   .then((r) => {
@@ -1072,3 +1743,12 @@ api('/promo-codes')
   })
   .catch(() => {});
 loadOrders();
+loadWishlist();
+syncAccount();
+refreshStatus();
+setInterval(() => {
+  if (document.visibilityState === 'visible') refreshStatus();
+}, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshStatus();
+});

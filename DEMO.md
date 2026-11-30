@@ -1,61 +1,80 @@
-# Mid-sem demo runbook — Phases 1–4
+# Demo runbook
 
-Scope: **local dev → CI/CD → GitOps → observability.** Kira, the ops dashboard
-and the storefront's checkout features are out of scope and should not be
-opened.
-
-Total runtime ~12 minutes, including a live commit that flows all the way to
-the cluster while you talk over it.
+**End-sem demo first (below).** The mid-sem runbook (Phases 1–4) follows it,
+unchanged, as reference material.
 
 ---
 
-## End-sem demo startup
+# End-sem demo — ~12 minutes
 
-For the end-sem demo Kira, the ops dashboard and the storefront checkout are
-**in scope**. Start things in this order; each step depends on the one before.
+## Golden rules
 
-> **Docker Desktop's built-in Kubernetes must stay DISABLED**
-> (Settings → Kubernetes → *Enable Kubernetes* unticked). When it is on, it
-> switches the kubectl context to `docker-desktop`, and kubectl, ArgoCD
-> commands and Kira (which reads kubeconfig) all end up looking at the wrong,
-> empty cluster.
+1. **Never push `services/**` during the demo.** It triggers a CI build and a
+   2–3 minute rollout during which the storefront is unavailable. Everything
+   shown live is an infra-only commit (fault arm, rollback) that ArgoCD applies
+   in seconds.
+2. **Be on `main`** in `D:\Major\AiOps`. Arming a fault from any other branch
+   is refused (it would push that branch to main).
+3. **One fault at a time.** Arming a new fault replaces the armed one.
+4. **Docker Desktop's built-in Kubernetes must stay DISABLED** (Settings →
+   Kubernetes). When it is on it takes over the kubectl context and kubectl,
+   ArgoCD commands and Kira all look at the wrong, empty cluster.
 
-```bash
-# 1. Docker Desktop running (whale icon steady), then:
-docker info >/dev/null && echo "docker ok"
+## T-20 min: startup — one command
 
-# 2. kubectl pointed at the kind cluster, every pod Ready.
-kubectl config use-context kind-aiops-local
-kubectl config current-context            # must print kind-aiops-local
-kubectl get pods -A --no-headers | awk '{split($3,a,"/"); if (a[1]!=a[2] || $4!="Running") print}'
-#    Empty output = ready. After a Docker restart allow 90-120 s.
-
-# 2b. Run restock before the demo: every product back to 50, so nothing in
-#     the storefront is sold out and traffic.sh's orders succeed. One UPDATE,
-#     prints before/after counts. (PowerShell: .\scripts\restock.ps1)
-bash scripts/restock.sh
-#     Just look, change nothing: bash scripts/restock.sh --check
-
-# 3. Warm up Ollama so Kira's first answer is not a 5 GB cold load mid-demo.
-#    keep_alive holds the model in memory for the whole session.
-curl -s http://localhost:11434/api/generate \
-  -d '{"model":"qwen2.5:7b","prompt":"ok","stream":false,"keep_alive":"2h"}' >/dev/null && echo "ollama warm"
-
-# 4. Kira server (own terminal).
-cd /d/Major/AiOps/aiops/kira
-npm run check          # model + Prometheus + Loki + Kubernetes, each checked separately
-npm run server         # :7777
-
-# 5. Ops dashboard (own terminal).
-cd /d/Major/AiOps/aiops/dashboard
-npm run dev            # :5173
-
-# 6. Traffic (own terminal) - from GIT BASH, not WSL bash.
-cd /d/Major/AiOps
-bash scripts/traffic.sh
-#    Prints a summary line every ~10 requests. "cannot reach ..." means the
-#    shell cannot see localhost:8090 - usually because it is WSL bash.
+```powershell
+powershell -ExecutionPolicy Bypass -File D:\Major\AiOps\scripts\start-demo.ps1
 ```
+
+Wait for **ALL GREEN** at the end (warnings are fine). If something is red,
+the line says what to do. Re-check any time with `scripts\preflight.ps1`
+(read-only). After a laptop reboot allow 2–3 minutes for pods; the script
+waits, and deletes a crash-looping monitoring pod once if needed.
+
+Tabs it opens, in this order: **Storefront** :8090 · **ArgoCD** :8091 ·
+**Grafana** :3031 · **Dashboard** :5173. Also open the GitHub Actions page.
+
+## The script
+
+| Time | Beat | Who clicks what | What the panel should see |
+|---|---|---|---|
+| 0:00–1:00 | **Pitch** | — | One sentence: a system that deploys itself through GitOps, watches itself through three independent signals, and an AI that detects, diagnoses and correlates incidents — while a human keeps every change. |
+| 1:00–2:30 | **Architecture** | README diagrams (delivery, request path, AIOps loop) | CI stops at a Git commit; ArgoCD pulls; three signals; Kira reads, never writes. |
+| 2:30 | **Arm F1 now** (this is the live GitOps change) | Dashboard → fault picker **F1 · order · Code bug** → **Arm F1** | Pipeline stages light: commit → push → ArgoCD → rollout. Point at the new commit in ArgoCD (Refresh if it lags). |
+| 2:30–4:00 | **Storefront** | Storefront: add an item, WELCOME10, USD/INR, checkout with the approving card → order confirmed; decline card → **402** with the template-labelled assistant | Real backend responses; idempotent checkout; one exit on confirmation. |
+| 4:00–5:00 | **Three signals** | Grafana "AIOps — Three Signals"; dashboard service rail | Error rate on `order` rising; **Firing AIOps alerts** panel; red annotation lines. |
+| 5:00–7:00 | **Incident — no button** | Dashboard: the **incident card appears on its own** (toast). Expand Kira's diagnosis. | Timeline detected → investigating → diagnosed with times; `order` / code-bug / `line1` TypeError; blast radius; "Likely triggering change: <F1 commit> deployed N s before the first alert". |
+| 7:00 | **Arm F6** (replaces F1) | Fault picker **F6 · gateway · Bad deploy** → **Switch to F6** | New commit; a new gateway pod goes ImagePullBackOff while the old one keeps serving. |
+| 7:00–9:00 | **Evaluation results** (while F6 develops) | docs/evaluation: v1 (54% → 74% after the scorer fix) and v2 when available | Method: 4 automatic checks, failures kept. |
+| 9:00–10:30 | **Rollback, human-approved** | Incident card (F6): "Likely triggering change: <F6 commit>" → **Roll back <sha>…** → read the diff aloud → **Revert** | A `revert:` commit (no reset, no force-push) → ArgoCD → recovery; alert clears, incident → resolved. |
+| 10:30–12:00 | **Honest limits** | README "Known limitations" | 7B local model is less reliable than a frontier model; seeded faults are known to the author; rollback is limited to infra/k8s commits; dev secrets are placeholders (docs/security.md). |
+
+**Timings that matter:** a fault is visible 30–90 s after arming. Alerts have
+`for:` durations (1–2 min), so an incident opens ~1.5–3 min after arming, and
+Kira's diagnosis takes ~1–2 min more. That is why F1 is armed at 2:30 and F6
+at 7:00 — the waits happen while you are talking.
+
+## Fallbacks
+
+| If… | Do this |
+|---|---|
+| The incident card does not appear by ~6:30 | Use the Kira panel's manual **Investigate** (same agent, asked by hand). Check `scripts\preflight.ps1` → "Kira server" and the Grafana alerts panel. |
+| Kira is slow / errors | It retries a failed model call once by itself. If Ollama is down: start the Ollama app; the diagnosis is still in the last trace (`aiops\kira\traces\`). |
+| ArgoCD does not pick up a commit | ArgoCD UI → aiops-dev → **Refresh (hard)**. The dashboard already nudges a sync. |
+| Rollback is refused | The dialog says why (not on main, staged changes, not an infra/k8s commit, not clean). Use **Disarm** — same outcome for a seeded fault. |
+| Storefront 5xx right after startup | Pods are still settling: wait 1 min, re-run preflight. |
+| Anything stuck before the demo | `scripts\stop-demo.ps1`, then `scripts\start-demo.ps1` again. |
+
+**After the demo:** Disarm any armed fault (dashboard), then
+`scripts\stop-demo.ps1`.
+
+---
+
+# Mid-sem demo runbook — Phases 1–4 (reference)
+
+Scope: **local dev → CI/CD → GitOps → observability.** Total runtime ~12
+minutes, including a live commit that flows all the way to the cluster while
+you talk over it.
 
 | Surface | URL | Notes |
 |---|---|---|

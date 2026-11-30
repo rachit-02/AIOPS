@@ -20,6 +20,78 @@ and no recurring cost.
 
 ---
 
+## Quick start (demo day)
+
+With Docker Desktop running and the kind cluster created (see **Setup** below
+for the one-time setup):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start-demo.ps1
+```
+
+It checks Docker and the kubectl context, waits for every pod to be Ready,
+warms Ollama, starts the Kira server and the ops dashboard in their own
+windows, restocks the shop, starts traffic under Git Bash, checks no fault is
+armed, opens the browser tabs in demo order and prints a green/red checklist.
+
+| Command | What it does |
+|---|---|
+| `scripts\start-demo.ps1` | Everything above, in order |
+| `scripts\preflight.ps1` | Read-only green/red health check — run any time |
+| `scripts\stop-demo.ps1` | Stops traffic, Kira and the dashboard (leaves the cluster running) |
+| `scripts\restock.ps1` | Every product back to 50 in stock |
+
+| Surface | URL |
+|---|---|
+| Storefront (Arbor) | http://localhost:8090 |
+| Ops dashboard | http://localhost:5173 |
+| Grafana — Three Signals | http://localhost:3031/d/aiops-three-signals |
+| ArgoCD | http://localhost:8091 |
+
+The demo script is in [DEMO.md](DEMO.md).
+
+## The AIOps loop: detect → diagnose → correlate → (human) roll back
+
+```mermaid
+flowchart LR
+    fault["A change lands<br/>(commit under infra/k8s)"] --> argo["ArgoCD applies it"]
+    argo --> sig["Three signals<br/>metrics · logs · pod health"]
+    sig --> rules["Prometheus alert rules<br/>(infra/k8s/base/monitoring/alerts.yaml)"]
+    rules -->|"Kira polls /api/v1/alerts"| inc["Incident opened<br/>detected → investigating"]
+    inc --> kira["Kira investigates<br/>3 tools + guards"]
+    kira --> diag["Diagnosis<br/>category · origin · evidence"]
+    inc --> corr["Likely triggering change<br/>(deploy history + time gap)"]
+    diag --> card["Dashboard incident card"]
+    corr --> card
+    card -->|"human clicks Roll back,<br/>sees the exact diff, confirms"| revert["git revert → push → ArgoCD"]
+    revert --> sig
+```
+
+Kira only diagnoses. Every change to the cluster — causing a fault, rolling one
+back — is a Git commit that a person triggered.
+
+- Fault catalogue F1–F6 (code bug, latency, crash loop, OOM, bad config, bad
+  deploy): [infra/k8s/faults/README.md](infra/k8s/faults/README.md)
+- Evaluation method and results: [docs/evaluation/README.md](docs/evaluation/README.md)
+- Security checks and accepted risks: [docs/security.md](docs/security.md)
+
+## Evaluation results
+
+Kira's diagnosis accuracy is measured by `scripts/eval-kira` against a healthy
+baseline and the six seeded faults, 5 runs each, scored on four automatic
+checks (origin, category, evidence, blast radius).
+
+| Run | Result | Files |
+|---|---|---|
+| v1 (qwen2.5:7b), as scored at the time | 19/35 (54%) | [kira-eval-2026-11-27-2054.md](docs/evaluation/kira-eval-2026-11-27-2054.md) |
+| v1, re-scored after a scorer fix (same answers) | **26/35 (74%)** | [kira-eval-2026-11-27-2054-rescored.md](docs/evaluation/kira-eval-2026-11-27-2054-rescored.md) |
+| v2 (baseline latency, category consistency, model retry) | not yet completed — see DEMO.md | — |
+
+The scorer fix and what changed are documented in
+[docs/evaluation/README.md](docs/evaluation/README.md#scorer-fix-2026-11-28).
+
+---
+
 ## Architecture
 
 ```mermaid

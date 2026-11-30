@@ -122,8 +122,21 @@ export function setFault(id, onStage = () => {}) {
   });
 }
 
+/**
+ * Arming commits and pushes `HEAD:main`. From any other branch that would
+ * push that branch's commits to main, so it is refused outright.
+ */
+export async function assertOnMain() {
+  const { stdout } = await git(['rev-parse', '--abbrev-ref', 'HEAD']);
+  const branch = stdout.trim();
+  if (branch !== 'main') {
+    throw new Error(`the repository is on branch "${branch}", not main - switch to main before arming or disarming a fault`);
+  }
+}
+
 async function applyFault(id, onStage) {
   {
+    await assertOnMain();
     const before = await activeFaultInGit();
     const template = id === 'none' ? 'none.yaml' : faultById(id).file;
     const text = await readFile(join(REPO_ROOT, CATALOGUE_DIR, template), 'utf8');

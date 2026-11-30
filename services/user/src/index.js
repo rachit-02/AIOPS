@@ -34,6 +34,38 @@ app.get('/users/me', ah(async (req, res) => {
   res.json(rows[0]);
 }));
 
+// ---- Wishlist (server-side, so it follows the account, not the browser) -------
+const meOr401 = (req, res) => {
+  const id = Number(req.headers['x-user-id']);
+  if (!id) res.status(401).json({ error: 'unauthenticated' });
+  return id || null;
+};
+
+app.get('/users/me/wishlist', ah(async (req, res) => {
+  const me = meOr401(req, res);
+  if (!me) return;
+  const { rows } = await pool.query('SELECT product_id FROM wishlist WHERE user_id = $1 ORDER BY added_at DESC', [me]);
+  res.json({ product_ids: rows.map((r) => r.product_id) });
+}));
+
+app.put('/users/me/wishlist/:productId', ah(async (req, res) => {
+  const me = meOr401(req, res);
+  if (!me) return;
+  const pid = Number(req.params.productId);
+  if (!Number.isInteger(pid) || pid <= 0) return res.status(400).json({ error: 'bad product id' });
+  const { rows: n } = await pool.query('SELECT COUNT(*)::int AS n FROM wishlist WHERE user_id = $1', [me]);
+  if (n[0].n >= 100) return res.status(409).json({ error: 'wishlist is full (100 items)' });
+  await pool.query('INSERT INTO wishlist (user_id, product_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [me, pid]);
+  res.status(204).end();
+}));
+
+app.delete('/users/me/wishlist/:productId', ah(async (req, res) => {
+  const me = meOr401(req, res);
+  if (!me) return;
+  await pool.query('DELETE FROM wishlist WHERE user_id = $1 AND product_id = $2', [me, Number(req.params.productId) || 0]);
+  res.status(204).end();
+}));
+
 start();
 
 // SEEDED FAULT F3 (off unless SEED_CRASH_ON_START=true) - see ./fault.js.

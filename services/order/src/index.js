@@ -1,22 +1,28 @@
 // Order service: the WRITE path (create / update status).
 // Reads (history, listing) are served by the separate Orders service.
-import { createService, createPool, callService, asyncHandler as ah } from '../../_shared/index.js';
+import { createService, createPool, callService, client, asyncHandler as ah } from '../../_shared/index.js';
 import { applyPromo, authorizePayment, fxRate, isSupportedCurrency, promoCodeNames } from './commerce.js';
 import { createIdempotency } from './idempotency.js';
+import { createFulfilment } from './fulfilment.js';
 
 const PRODUCT_URL = process.env.PRODUCT_SERVICE_URL || 'http://product:3000';
 const pool = createPool();
-const { app, start, log } = createService({ name: 'order', pool });
+const { app, start, log, registry } = createService({ name: 'order', pool });
 
 // Allowed status transitions. Encoding the state machine here means the API
-// cannot express nonsense like delivered -> pending.
+// cannot express nonsense like delivered -> pending. `packed` sits between
+// paid and shipped; `refunded` is reachable only through the admin refund.
 const TRANSITIONS = {
   pending: ['paid', 'cancelled'],
-  paid: ['shipped', 'cancelled'],
+  paid: ['packed', 'shipped', 'cancelled'],
+  packed: ['shipped', 'cancelled'],
   shipped: ['delivered'],
   delivered: [],
   cancelled: [],
+  refunded: [],
 };
+/** Statuses an admin may refund from: money was taken and not yet returned. */
+const REFUNDABLE = ['paid', 'packed', 'shipped', 'delivered'];
 
 const userIdOf = (req) => Number(req.headers['x-user-id']) || null;
 
@@ -194,11 +200,116 @@ app.patch('/orders/:id/status', ah(async (req, res) => {
   }
 
   await pool.query('UPDATE orders SET status = $2 WHERE id = $1', [id, next]);
+  await recordEvent(id, next, 'customer');
   if (next === 'cancelled') {
     const { rows: items } = await pool.query('SELECT product_id AS "productId", qty FROM order_items WHERE order_id = $1', [id]);
     await callService(PRODUCT_URL, '/products/release', { method: 'POST', body: { items }, requestId: req.id });
   }
   res.json({ id, status: next });
 }));
+
+/** Timeline entry. Best-effort: a missing timeline row must never fail the change itself. */
+async function recordEvent(orderId, status, source) {
+  await pool
+    .query('INSERT INTO order_status_events (order_id, status, source) VALUES ($1, $2, $3)', [orderId, status, source])
+    .catch((e) => log.warn({ order_id: orderId, err: { message: e.message } }, 'order_event_not_recorded'));
+}
+
+// ---- Metrics for the new flows (same /metrics endpoint, scraped by Prometheus) --
+const advanced = new client.Counter({
+  name: 'order_fulfilment_transitions_total',
+  help: 'Orders moved to the next status by the simulated fulfilment worker',
+  labelNames: ['to'],
+  registers: [registry],
+});
+const refundsTotal = new client.Counter({
+  name: 'order_refunds_total', help: 'Orders refunded by an admin', registers: [registry],
+});
+// ---- Reviews (verified buyers only) ------------------------------------------
+// Lives here because "did this user buy it?" is an ORDER fact. After writing,
+// the new totals go to Product, which owns the displayed rating.
+app.post('/products/:id/reviews', ah(async (req, res) => {
+  const userId = userIdOf(req);
+  if (!userId) return res.status(401).json({ error: 'unauthenticated' });
+  const productId = Number(req.params.id) || 0;
+  const rating = Number(req.body?.rating);
+  const title = String(req.body?.title ?? '').trim().slice(0, 120);
+  const body = String(req.body?.body ?? '').trim().slice(0, 2000);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ error: 'rating must be 1-5' });
+
+  const { rows: bought } = await pool.query(
+    `SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.user_id = $1 AND oi.product_id = $2 AND o.status NOT IN ('cancelled', 'refunded') LIMIT 1`,
+    [userId, productId],
+  );
+  if (!bought[0]) {
+    res.locals.error = 'review_not_verified_buyer';
+    return res.status(403).json({ error: 'only verified buyers can review this product' });
+  }
+
+  const { rows } = await pool.query(
+    `INSERT INTO reviews (product_id, user_id, rating, title, body) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (product_id, user_id) DO UPDATE SET rating = EXCLUDED.rating, title = EXCLUDED.title,
+       body = EXCLUDED.body, created_at = now()
+     RETURNING id, product_id, rating, title, body, author, created_at`,
+    [productId, userId, rating, title, body],
+  );
+  const { rows: totals } = await pool.query(
+    'SELECT COALESCE(SUM(rating), 0)::int AS sum, COUNT(*)::int AS count FROM reviews WHERE product_id = $1', [productId]);
+  // The review is saved either way; a failed push only delays the displayed average.
+  const summary = await callService(PRODUCT_URL, `/products/${productId}/review-summary`, {
+    method: 'PUT', body: totals[0], requestId: req.id,
+  }).catch((e) => {
+    log.warn({ request_id: req.id, product_id: productId, err: e.message }, 'review_summary_not_pushed');
+    return null;
+  });
+  res.status(201).json({ review: rows[0], product: summary });
+}));
+
+// ---- Admin (the gateway enforces the admin role) ------------------------------
+app.post('/admin/orders/:id/status', ah(async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const next = req.body?.status;
+  const { rows } = await pool.query('SELECT status FROM orders WHERE id = $1', [id]);
+  if (!rows[0]) return res.status(404).json({ error: 'order not found' });
+  if (!TRANSITIONS[rows[0].status]?.includes(next)) {
+    return res.status(409).json({ error: `cannot move order from ${rows[0].status} to ${next}` });
+  }
+  await pool.query('UPDATE orders SET status = $2 WHERE id = $1 AND status = $3', [id, next, rows[0].status]);
+  await recordEvent(id, next, 'admin');
+  if (next === 'cancelled') {
+    const { rows: items } = await pool.query('SELECT product_id AS "productId", qty FROM order_items WHERE order_id = $1', [id]);
+    await callService(PRODUCT_URL, '/products/release', { method: 'POST', body: { items }, requestId: req.id });
+  }
+  log.info({ order_id: id, from: rows[0].status, to: next, actor: req.headers['x-user-id'] ?? null }, 'admin_status_change');
+  res.json({ id, status: next });
+}));
+
+// Refund: money back (simulated - there is no real payment provider) and the
+// units go back on the shelf. Conditional UPDATE, so a double click refunds once.
+app.post('/admin/orders/:id/refund', ah(async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const { rows } = await pool.query(
+    `UPDATE orders SET status = 'refunded' WHERE id = $1 AND status = ANY($2::text[]) RETURNING id, total_cents, currency, charged_amount`,
+    [id, REFUNDABLE],
+  );
+  if (!rows[0]) {
+    const { rows: cur } = await pool.query('SELECT status FROM orders WHERE id = $1', [id]);
+    if (!cur[0]) return res.status(404).json({ error: 'order not found' });
+    return res.status(409).json({ error: `cannot refund an order that is ${cur[0].status}` });
+  }
+  await recordEvent(id, 'refunded', 'admin');
+  const { rows: items } = await pool.query('SELECT product_id AS "productId", qty FROM order_items WHERE order_id = $1', [id]);
+  await callService(PRODUCT_URL, '/products/release', { method: 'POST', body: { items }, requestId: req.id });
+  refundsTotal.inc();
+  log.info({ order_id: id, total_cents: rows[0].total_cents, actor: req.headers['x-user-id'] ?? null }, 'admin_refund');
+  res.json({ id, status: 'refunded', restocked: items });
+}));
+
+// ---- Simulated fulfilment (see ./fulfilment.js) ------------------------------
+const fulfilment = createFulfilment({
+  pool, log, counter: advanced, intervalMs: Number(process.env.FULFILMENT_INTERVAL_MS) || 10000,
+});
+if (process.env.FULFILMENT_ENABLED !== 'false') fulfilment.start();
 
 start();

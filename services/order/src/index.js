@@ -21,8 +21,12 @@ const TRANSITIONS = {
   cancelled: [],
   refunded: [],
 };
-/** Statuses an admin may refund from: money was taken and not yet returned. */
-const REFUNDABLE = ['paid', 'packed', 'shipped', 'delivered'];
+/**
+ * Statuses an admin may refund from: money was taken and not yet returned.
+ * `pending` (shown as "Placed") included: payment is authorised BEFORE the
+ * order row is written, so a just-placed order has already been charged.
+ */
+const REFUNDABLE = ['pending', 'paid', 'packed', 'shipped', 'delivered'];
 
 const userIdOf = (req) => Number(req.headers['x-user-id']) || null;
 

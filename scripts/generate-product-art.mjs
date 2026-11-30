@@ -232,3 +232,51 @@ for (const [sku, [cat, title, body]] of Object.entries(ART)) {
   n++;
 }
 console.log(`wrote ${n} SVGs to ${OUT}`);
+
+// ---- Hero banner, category tiles and favicon --------------------------------
+// Composed from the SAME product drawings (scaled and placed), so the banner
+// and tiles are visibly one set with the catalogue. No new artwork style.
+const art = (sku) => dedupeAttributes(ART[sku][2].trim());
+// Drawings stand on y=338 of their 400px box; `floor` is where that line lands.
+const place = (sku, x, floor, scale) => `<g transform="translate(${x} ${Math.round(floor - 338 * scale)}) scale(${scale})">${art(sku)}</g>`;
+const shadow = (cx, cy, rx) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${Math.round(rx / 8)}" fill="${C.ink}" opacity="0.10"/>`;
+
+const hero = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" role="img" aria-label="A shelf of Arbor goods: a tote, mugs, a plant, a notebook and a scarf">
+<title>Arbor goods</title>
+<rect width="1200" height="480" fill="#efe3d6"/>
+<circle cx="1040" cy="80" r="220" fill="#ffffff" opacity="0.30"/>
+<circle cx="140" cy="430" r="160" fill="#e2ebe3" opacity="0.9"/>
+<rect x="0" y="392" width="1200" height="88" fill="#e7e1d5"/>
+<path d="M0 392 H1200" stroke="${C.ink}" stroke-width="5"/>
+${shadow(330, 392, 120)}${shadow(560, 392, 100)}${shadow(780, 392, 110)}${shadow(1000, 392, 110)}
+${place("scarf", 40, 392, 0.55)}
+${place("tote", 190, 392, 0.75)}
+${place("mug", 420, 392, 0.62)}
+${place("plant", 640, 392, 0.72)}
+${place("notebook", 870, 392, 0.66)}
+</svg>
+`;
+writeFileSync(join(OUT, "hero.svg"), hero);
+
+const TILES = {
+  apparel: ["Apparel: shirt, beanie and socks", ["shirt", "beanie", "socks"]],
+  accessories: ["Accessories: tote, sunglasses and belt", ["tote", "sunglasses", "belt"]],
+  home: ["Home: mugs, candle and plant", ["mug", "candle", "plant"]],
+  stationery: ["Stationery: notebook and fountain pen", ["notebook", "pen", "notebook"]],
+};
+for (const [cat, [label, skus]] of Object.entries(TILES)) {
+  const [a, b, c] = skus;
+  const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" role="img" aria-label="${label}">
+<title>${label}</title>
+<rect width="600" height="360" fill="${BG[cat]}"/>
+<circle cx="500" cy="60" r="120" fill="#ffffff" opacity="0.30"/>
+${shadow(300, 318, 230)}
+${place(a, 10, 318, 0.68)}${place(b, 200, 318, 0.72)}${c === a ? "" : place(c, 330, 318, 0.66)}
+</svg>
+`;
+  writeFileSync(join(OUT, `cat-${cat}.svg`), tile);
+}
+
+writeFileSync(join(OUT, "favicon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#7a2e3b"/><path d="M32 12 L48 44 H16 Z" fill="#f7f2e8"/><rect x="29" y="44" width="6" height="9" fill="#f7f2e8"/></svg>
+`);
+console.log("wrote hero.svg, 4 category tiles and favicon.svg");

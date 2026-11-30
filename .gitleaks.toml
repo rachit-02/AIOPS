@@ -9,9 +9,10 @@ title = "AIOps gitleaks config"
 useDefault = true
 
 [allowlist]
-description = "Documented local-development placeholders (postgres_dev_pw, *_dev_pw, local-dev-secret-change-me)"
+description = "Documented local-development placeholders (postgres_dev_pw, *_dev_pw, local-dev-secret-change-me, the demo admin arbor-admin-dev)"
 paths = [
   '''infra/k8s/base/secrets\.yaml''',
   '''db/init/01-schemas\.sql''',
+  '''db/init/02-arbor-plus\.sql''',
   '''docker-compose\.yml''',
 ]

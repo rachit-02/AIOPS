@@ -81,3 +81,16 @@ test('images: one content version for all of them; versioned image URLs are immu
   assert.equal(call(mw, '/images/mug.svg', {}, { v: 'old' }).headers['cache-control'], 'public, max-age=86400');
   assert.match(call(mw, '/').body.toString(), /ARBOR_ASSETS=.*"\/images":"[0-9a-f]{12}"/);
 });
+
+test('photos switch: off by default (illustrations), ARBOR_PHOTOS=on serves the real manifest', async () => {
+  const { photosEnabled } = await import('../src/static.js');
+  const dir = site();
+  writeFileSync(join(dir, 'images', 'manifest.json'), JSON.stringify({ version: 1, images: { mug: { widths: [320], gallery: [] } } }));
+  const off = JSON.parse(call(staticMiddleware(dir), '/images/manifest.json').body.toString());
+  assert.deepEqual(off.images, {});
+  assert.equal(off.photos, 'off');
+  const on = JSON.parse(call(staticMiddleware(dir, { photos: true }), '/images/manifest.json').body.toString());
+  assert.deepEqual(Object.keys(on.images), ['mug']);
+  for (const v of [undefined, '', 'false', 'yes', '1']) assert.equal(photosEnabled({ ARBOR_PHOTOS: v }), false, String(v));
+  assert.equal(photosEnabled({ ARBOR_PHOTOS: ' ON ' }), true);
+});

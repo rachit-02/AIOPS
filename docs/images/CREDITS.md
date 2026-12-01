@@ -1,5 +1,10 @@
 # Image credits
 
+> **Currently switched OFF** (demo decision, 2026-12-02): every product shows
+> its illustration. The processed photos below ship in the image; to show them,
+> set `ARBOR_PHOTOS` to `"on"` in `infra/k8s/base/frontend/deployment.yaml`
+> and push (infra-only - ArgoCD rolls the frontend, no CI build).
+
 Every photo in `services/frontend/public/images/photos/` has a row here. The
 raw originals (`services/frontend/assets/raw/`) are not committed - they are
 large and can be re-downloaded from the source URLs below.

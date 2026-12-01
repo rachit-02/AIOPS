@@ -67,9 +67,23 @@ export function pickEncoding(acceptEncoding = '', entry) {
  * Load public/ into memory. index.html gets ?v=<hash> on its asset URLs and a
  * tiny global with the admin bundle's version (for the lazy import).
  */
-export function loadAssets(publicDir) {
+/**
+ * ARBOR_PHOTOS=on shows real product photos where the pipeline produced them;
+ * anything else (the default) keeps the illustrated SVG style for every
+ * product. The photo files ship either way - the switch only decides which
+ * manifest the storefront sees, so turning photos on is a one-line env change
+ * in infra/k8s (applied by ArgoCD, no CI build).
+ */
+export const photosEnabled = (env = process.env) => String(env.ARBOR_PHOTOS ?? '').trim().toLowerCase() === 'on';
+
+export function loadAssets(publicDir, { photos = false } = {}) {
   const raw = new Map();
   for (const path of walk(publicDir)) raw.set(path, readFileSync(join(publicDir, path.slice(1))));
+  if (!photos && raw.has('/images/manifest.json')) {
+    // Same shape, no photos: the storefront falls back to each product's SVG.
+    const m = JSON.parse(raw.get('/images/manifest.json').toString('utf8'));
+    raw.set('/images/manifest.json', Buffer.from(`${JSON.stringify({ ...m, images: {}, photos: 'off' })}\n`));
+  }
   const versions = Object.fromEntries(VERSIONED.filter((p) => raw.has(p)).map((p) => [p, hash(raw.get(p))]));
   // One version for every image: any image change gives every image URL a new ?v=.
   const imagePaths = [...raw.keys()].filter(isImage).sort();
@@ -99,8 +113,8 @@ export function loadAssets(publicDir) {
   return { assets, versions };
 }
 
-export function staticMiddleware(publicDir) {
-  const { assets, versions } = loadAssets(publicDir);
+export function staticMiddleware(publicDir, { photos = photosEnabled() } = {}) {
+  const { assets, versions } = loadAssets(publicDir, { photos });
   const handler = (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     let path;

@@ -30,6 +30,13 @@ spec:
           envFrom:
             - configMapRef:
                 name: aiops-service-urls
+          env:
+            # Product imagery: "off" = the illustrated SVG style for every
+            # product (demo decision); "on" = real photos where processed
+            # (docs/images/CREDITS.md). Flipping it is an infra-only commit:
+            # ArgoCD rolls the frontend, no CI build.
+            - name: ARBOR_PHOTOS
+              value: "off"
           livenessProbe:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 10

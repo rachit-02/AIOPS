@@ -14,6 +14,14 @@ RUN cd _shared && npm ci --omit=dev && cd ../svc && npm ci --omit=dev && mkdir -
 # ---- Stage 2: minimal runtime ----
 FROM node:22-alpine
 ENV NODE_ENV=production
+# Hardening: take the latest patched Alpine packages (fixes released after the
+# node:22-alpine tag was built), and remove the package managers - the running
+# service never installs anything, and npm/yarn/corepack bring their own
+# dependency trees (a common source of CRITICAL findings) into every image.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 # /app/svc + /app/_shared mirrors the repo layout so ../../_shared resolves
 # identically on a laptop and in the container.
 WORKDIR /app/svc

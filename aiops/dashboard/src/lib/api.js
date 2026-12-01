@@ -126,3 +126,19 @@ export const setFault = (id, onEvent, opts) =>
 
 export const investigate = (question, onEvent, opts) =>
   streamPost('/api/kira/investigate', { question }, onEvent, opts);
+
+// ---- Reliability: error budgets, postmortems, scoreboard (src/reliability.js) ----
+async function getJson(url, what) {
+  const res = await fetch(url);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `${what}: ${res.status}`);
+  return body;
+}
+export const getSlo = () => getJson('/api/slo', 'slo');
+export const getScoreboard = () => getJson('/api/scoreboard', 'scoreboard');
+export const getPostmortems = () => getJson('/api/postmortems', 'postmortems');
+export async function getPostmortem(file) {
+  const res = await fetch(`/api/postmortems/${encodeURIComponent(file)}`);
+  if (!res.ok) throw new Error(`postmortem: ${res.status}`);
+  return res.text();
+}

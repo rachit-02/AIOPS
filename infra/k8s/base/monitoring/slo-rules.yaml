@@ -1,0 +1,229 @@
+# GENERATED from aiops/kira/slo.config.json by aiops/kira/scripts/gen-slo-rules.mjs - do not edit by hand.
+# Availability SLOs measured at the gateway; recording rules for 5m/30m/1h/6h error ratios and burn
+# rates, plus multi-window burn-rate alerts (Slo*, deliberately NOT Aiops*: Kira's incident detector
+# ignores them, so the SLO layer can never change what Kira is asked).
+apiVersion: "monitoring.coreos.com/v1"
+kind: "PrometheusRule"
+metadata:
+  name: "aiops-slo"
+  labels:
+    app.kubernetes.io/part-of: "aiops"
+spec:
+  groups:
+    - name: "aiops-slo"
+      interval: "30s"
+      rules:
+        - record: "aiops:slo_objective"
+          expr: "vector(0.995)"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_requests:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/products|/api/products/:id\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_errors:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/products|/api/products/:id\",status=~\"5..\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_requests:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/products|/api/products/:id\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_errors:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/products|/api/products/:id\",status=~\"5..\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_requests:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/products|/api/products/:id\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_errors:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/products|/api/products/:id\",status=~\"5..\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_requests:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/products|/api/products/:id\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_errors:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/products|/api/products/:id\",status=~\"5..\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "product"
+        - record: "aiops:slo_objective"
+          expr: "vector(0.995)"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_requests:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/orders|/api/products/:id/reviews\"}[5m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PATCH\",route=~\"/api/orders/:id/status\"}[5m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/promo-codes\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_errors:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/orders|/api/products/:id/reviews\",status=~\"5..\"}[5m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PATCH\",route=~\"/api/orders/:id/status\",status=~\"5..\"}[5m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/promo-codes\",status=~\"5..\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_requests:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/orders|/api/products/:id/reviews\"}[30m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PATCH\",route=~\"/api/orders/:id/status\"}[30m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/promo-codes\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_errors:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/orders|/api/products/:id/reviews\",status=~\"5..\"}[30m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PATCH\",route=~\"/api/orders/:id/status\",status=~\"5..\"}[30m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/promo-codes\",status=~\"5..\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_requests:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/orders|/api/products/:id/reviews\"}[1h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PATCH\",route=~\"/api/orders/:id/status\"}[1h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/promo-codes\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_errors:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/orders|/api/products/:id/reviews\",status=~\"5..\"}[1h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PATCH\",route=~\"/api/orders/:id/status\",status=~\"5..\"}[1h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/promo-codes\",status=~\"5..\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_requests:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/orders|/api/products/:id/reviews\"}[6h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PATCH\",route=~\"/api/orders/:id/status\"}[6h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/promo-codes\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_errors:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/orders|/api/products/:id/reviews\",status=~\"5..\"}[6h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PATCH\",route=~\"/api/orders/:id/status\",status=~\"5..\"}[6h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/promo-codes\",status=~\"5..\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "order"
+        - record: "aiops:slo_objective"
+          expr: "vector(0.995)"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_requests:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/orders|/api/orders/:id|/api/products/:id/reviews|/api/products/:id/also-bought\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_errors:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/orders|/api/orders/:id|/api/products/:id/reviews|/api/products/:id/also-bought\",status=~\"5..\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_requests:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/orders|/api/orders/:id|/api/products/:id/reviews|/api/products/:id/also-bought\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_errors:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/orders|/api/orders/:id|/api/products/:id/reviews|/api/products/:id/also-bought\",status=~\"5..\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_requests:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/orders|/api/orders/:id|/api/products/:id/reviews|/api/products/:id/also-bought\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_errors:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/orders|/api/orders/:id|/api/products/:id/reviews|/api/products/:id/also-bought\",status=~\"5..\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_requests:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/orders|/api/orders/:id|/api/products/:id/reviews|/api/products/:id/also-bought\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_errors:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/orders|/api/orders/:id|/api/products/:id/reviews|/api/products/:id/also-bought\",status=~\"5..\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "orders"
+        - record: "aiops:slo_objective"
+          expr: "vector(0.995)"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_requests:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/auth/register|/api/auth/login\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_errors:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/auth/register|/api/auth/login\",status=~\"5..\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_requests:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/auth/register|/api/auth/login\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_errors:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/auth/register|/api/auth/login\",status=~\"5..\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_requests:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/auth/register|/api/auth/login\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_errors:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/auth/register|/api/auth/login\",status=~\"5..\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_requests:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/auth/register|/api/auth/login\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_errors:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"POST\",route=~\"/api/auth/register|/api/auth/login\",status=~\"5..\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "auth"
+        - record: "aiops:slo_objective"
+          expr: "vector(0.995)"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_requests:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/users/me|/api/users/me/wishlist\"}[5m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PUT\",route=~\"/api/users/me/wishlist/:productId\"}[5m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"DELETE\",route=~\"/api/users/me/wishlist/:productId\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_errors:rate5m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/users/me|/api/users/me/wishlist\",status=~\"5..\"}[5m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PUT\",route=~\"/api/users/me/wishlist/:productId\",status=~\"5..\"}[5m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"DELETE\",route=~\"/api/users/me/wishlist/:productId\",status=~\"5..\"}[5m])) or vector(0))"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_requests:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/users/me|/api/users/me/wishlist\"}[30m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PUT\",route=~\"/api/users/me/wishlist/:productId\"}[30m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"DELETE\",route=~\"/api/users/me/wishlist/:productId\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_errors:rate30m"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/users/me|/api/users/me/wishlist\",status=~\"5..\"}[30m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PUT\",route=~\"/api/users/me/wishlist/:productId\",status=~\"5..\"}[30m])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"DELETE\",route=~\"/api/users/me/wishlist/:productId\",status=~\"5..\"}[30m])) or vector(0))"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_requests:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/users/me|/api/users/me/wishlist\"}[1h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PUT\",route=~\"/api/users/me/wishlist/:productId\"}[1h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"DELETE\",route=~\"/api/users/me/wishlist/:productId\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_errors:rate1h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/users/me|/api/users/me/wishlist\",status=~\"5..\"}[1h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PUT\",route=~\"/api/users/me/wishlist/:productId\",status=~\"5..\"}[1h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"DELETE\",route=~\"/api/users/me/wishlist/:productId\",status=~\"5..\"}[1h])) or vector(0))"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_requests:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/users/me|/api/users/me/wishlist\"}[6h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PUT\",route=~\"/api/users/me/wishlist/:productId\"}[6h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"DELETE\",route=~\"/api/users/me/wishlist/:productId\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_errors:rate6h"
+          expr: "(sum(rate(http_requests_total{job=\"gateway\",method=\"GET\",route=~\"/api/users/me|/api/users/me/wishlist\",status=~\"5..\"}[6h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"PUT\",route=~\"/api/users/me/wishlist/:productId\",status=~\"5..\"}[6h])) or vector(0)) + (sum(rate(http_requests_total{job=\"gateway\",method=\"DELETE\",route=~\"/api/users/me/wishlist/:productId\",status=~\"5..\"}[6h])) or vector(0))"
+          labels:
+            slo_service: "user"
+        - record: "aiops:slo_error_ratio:rate5m"
+          expr: "aiops:slo_errors:rate5m / clamp_min(aiops:slo_requests:rate5m, 1e-9)"
+        - record: "aiops:slo_burn_rate:5m"
+          expr: "aiops:slo_error_ratio:rate5m / on(slo_service) (1 - aiops:slo_objective)"
+        - record: "aiops:slo_error_ratio:rate30m"
+          expr: "aiops:slo_errors:rate30m / clamp_min(aiops:slo_requests:rate30m, 1e-9)"
+        - record: "aiops:slo_burn_rate:30m"
+          expr: "aiops:slo_error_ratio:rate30m / on(slo_service) (1 - aiops:slo_objective)"
+        - record: "aiops:slo_error_ratio:rate1h"
+          expr: "aiops:slo_errors:rate1h / clamp_min(aiops:slo_requests:rate1h, 1e-9)"
+        - record: "aiops:slo_burn_rate:1h"
+          expr: "aiops:slo_error_ratio:rate1h / on(slo_service) (1 - aiops:slo_objective)"
+        - record: "aiops:slo_error_ratio:rate6h"
+          expr: "aiops:slo_errors:rate6h / clamp_min(aiops:slo_requests:rate6h, 1e-9)"
+        - record: "aiops:slo_burn_rate:6h"
+          expr: "aiops:slo_error_ratio:rate6h / on(slo_service) (1 - aiops:slo_objective)"
+        - alert: "SloErrorBudgetBurnFast"
+          expr: "aiops:slo_burn_rate:1h > 14.4 and on(slo_service) aiops:slo_burn_rate:5m > 14.4"
+          for: "2m"
+          labels:
+            severity: "critical"
+            slo: "availability"
+          annotations:
+            summary: "{{ $labels.slo_service }} is burning its error budget 14.4x+ too fast (1h and 5m windows)"
+            description: "Burn rate > 14.4 over both 1h and 5m: at this rate the whole window budget is gone in under a day. SLO 99.5% non-5xx at the gateway over 7 days."
+        - alert: "SloErrorBudgetBurnSlow"
+          expr: "aiops:slo_burn_rate:6h > 6 and on(slo_service) aiops:slo_burn_rate:30m > 6"
+          for: "5m"
+          labels:
+            severity: "warning"
+            slo: "availability"
+          annotations:
+            summary: "{{ $labels.slo_service }} is burning its error budget 6x+ too fast (6h and 30m windows)"
+            description: "Burn rate > 6 over both 6h and 30m: sustained burn well above budget. SLO 99.5% non-5xx at the gateway over 7 days."

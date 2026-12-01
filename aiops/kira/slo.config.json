@@ -1,0 +1,27 @@
+{
+  "_comment": "Availability SLOs for Arbor's customer-facing services, measured at the GATEWAY (what the customer actually got: a 502 because a pod is down counts, even though that pod's own metrics show nothing). One file drives both the Prometheus rules (node aiops/kira/scripts/gen-slo-rules.mjs -> infra/k8s/base/monitoring/slo-rules.yaml) and Kira's error-budget tracker. Edit here, regenerate, commit.",
+  "objective": 0.995,
+  "window_days": 7,
+  "services": {
+    "product": {
+      "label": "Browsing",
+      "routes": [["GET", "/api/products"], ["GET", "/api/products/:id"]]
+    },
+    "order": {
+      "label": "Checkout",
+      "routes": [["POST", "/api/orders"], ["PATCH", "/api/orders/:id/status"], ["POST", "/api/products/:id/reviews"], ["GET", "/api/promo-codes"]]
+    },
+    "orders": {
+      "label": "Order history",
+      "routes": [["GET", "/api/orders"], ["GET", "/api/orders/:id"], ["GET", "/api/products/:id/reviews"], ["GET", "/api/products/:id/also-bought"]]
+    },
+    "auth": {
+      "label": "Sign-in",
+      "routes": [["POST", "/api/auth/register"], ["POST", "/api/auth/login"]]
+    },
+    "user": {
+      "label": "Account",
+      "routes": [["GET", "/api/users/me"], ["GET", "/api/users/me/wishlist"], ["PUT", "/api/users/me/wishlist/:productId"], ["DELETE", "/api/users/me/wishlist/:productId"]]
+    }
+  }
+}

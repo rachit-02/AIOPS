@@ -10,6 +10,7 @@ resources:
   - postgres/service.yaml
   - monitoring/servicemonitor.yaml
   - monitoring/alerts.yaml
+  - monitoring/slo-rules.yaml   # generated from aiops/kira/slo.config.json
   - frontend/deployment.yaml
   - frontend/service.yaml
   - gateway/deployment.yaml

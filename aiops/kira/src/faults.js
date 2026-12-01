@@ -104,18 +104,34 @@ export async function pushWithRebase(onStage) {
 }
 
 let busy = false;
+/** Synchronous claim: true if this caller now holds the lock. */
+function tryClaim() {
+  if (busy) return false;
+  busy = true;
+  return true;
+}
+function release() {
+  busy = false;
+}
 
 /**
  * One Git-changing operation at a time across the whole server - arming,
- * disarming and rollbacks all commit to main. Taken and released
- * synchronously around the async work.
+ * disarming, rollbacks and postmortem commits all commit to main. A caller
+ * that finds the lock taken WAITS (up to `waitMs`) instead of failing: a
+ * postmortem commit landing at the moment the eval harness arms the next
+ * fault must delay the arm by a few seconds, not refuse it.
  */
-export function withRepoLock(what, fn) {
-  if (busy) return Promise.reject(new Error(`another change is already in progress (${what} refused)`));
-  busy = true;
-  return Promise.resolve().then(fn).finally(() => {
-    busy = false;
-  });
+export async function withRepoLock(what, fn, { waitMs = 90_000, pollMs = 250 } = {}) {
+  const deadline = Date.now() + waitMs;
+  while (!tryClaim()) {
+    if (Date.now() > deadline) throw new Error(`another change is still in progress after ${Math.round(waitMs / 1000)} s (${what} refused)`);
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 /** Ask ArgoCD to sync now rather than wait out its ~3 minute poll. */

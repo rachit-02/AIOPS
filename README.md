@@ -99,6 +99,8 @@ whether `git apply --check` passes). It is never applied, committed or pushed.
   deploy): [infra/k8s/faults/README.md](infra/k8s/faults/README.md)
 - Evaluation method and results: [docs/evaluation/README.md](docs/evaluation/README.md)
 - Security checks and accepted risks: [docs/security.md](docs/security.md)
+- **SLOs and error budgets**: 99.5% non-5xx at the gateway per customer-facing service over 7 days ([aiops/kira/slo.config.json](aiops/kira/slo.config.json) → recording rules + multi-window burn-rate alerts in [slo-rules.yaml](infra/k8s/base/monitoring/slo-rules.yaml)); budget left and burn rate on the dashboard and in Grafana
+- **Automatic postmortems** when an incident resolves: [docs/postmortems/](docs/postmortems/README.md); a **reliability scoreboard** (incidents per service, MTTD / MTTR, Kira's eval accuracy) on the dashboard
 
 ## Evaluation results
 

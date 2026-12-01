@@ -392,6 +392,223 @@
         "wrapLogMessage": true,
         "prettifyLogMessage": true
       }
+    },
+    {
+      "id": 500,
+      "type": "row",
+      "title": "SLOs — availability at the gateway (99.5% non-5xx over 7 days, aiops/kira/slo.config.json)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      },
+      "panels": []
+    },
+    {
+      "id": 501,
+      "type": "stat",
+      "title": "Error budget left, last 6 h (Prometheus keeps 6 h; the 7-day budget is on the ops dashboard)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 10,
+        "x": 0,
+        "y": 28
+      },
+      "description": "1 − (error ratio over 6 h ÷ allowed error ratio). 100% = no budget used in the last 6 h; below 0% = burning faster than the SLO allows.",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "clamp_min(1 - aiops:slo_error_ratio:rate6h / on(slo_service) (1 - aiops:slo_objective), -1)",
+          "legendFormat": "{{slo_service}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "min": -1,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.25
+              },
+              {
+                "color": "green",
+                "value": 0.75
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "vertical",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 502,
+      "type": "timeseries",
+      "title": "Burn rate (1 h window) — 1 = exactly on budget, 14.4 = fast-burn alert",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 14,
+        "x": 10,
+        "y": 28
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "aiops:slo_burn_rate:1h",
+          "legendFormat": "{{slo_service}} 1h"
+        },
+        {
+          "refId": "B",
+          "expr": "aiops:slo_burn_rate:5m",
+          "legendFormat": "{{slo_service}} 5m",
+          "hide": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 6
+              },
+              {
+                "color": "red",
+                "value": 14.4
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* 5m"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    6,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 503,
+      "type": "table",
+      "title": "Burn-rate alerts firing (SloErrorBudgetBurnFast / Slow)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ALERTS{alertname=~\"SloErrorBudgetBurn.*\",alertstate=\"firing\"}",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "alertstate": true,
+              "slo": true
+            },
+            "renameByName": {
+              "alertname": "Alert",
+              "slo_service": "Service",
+              "severity": "Severity"
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
     }
   ],
   "annotations": {

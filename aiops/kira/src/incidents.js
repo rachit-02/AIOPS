@@ -60,6 +60,7 @@ export function createIncidentManager({
   runInvestigation,
   correlate = null,
   onChange = () => {},
+  onResolved = null,
   now = () => Date.now(),
   resolveAfterMs = 60_000,
   cooldownMs = 120_000,
@@ -195,17 +196,30 @@ export function createIncidentManager({
         }
       }
       attach(open, alerts);
+      // Still (or again) firing: not cleared. Recorded for postmortems only.
+      open.last_firing_at = iso(now());
+      open.cleared_at = null;
       save();
       if (autoInvestigate && open.status === 'detected' && !open.investigating_at && !investigating) {
         // Fire and forget: polling continues while Kira works.
         investigate(open);
       }
     } else if (open && now() - lastFiringAt >= resolveAfterMs) {
+      open.cleared_at ??= iso(now());
       open.status = 'resolved';
       open.resolved_at = iso(now());
+      const done = open;
       open = null;
       save();
+      // Postmortem etc. (src/postmortem.js). Fire and forget; never blocks polling.
+      if (onResolved) Promise.resolve().then(() => onResolved(withDurations(done))).catch(() => {});
     } else {
+      // First poll with no alerts: the moment the symptoms cleared (recovery time).
+      if (open && !open.cleared_at) {
+        open.cleared_at = iso(now());
+        save();
+        return snapshot();
+      }
       onChange(snapshot());
     }
     return snapshot();

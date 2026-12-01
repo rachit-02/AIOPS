@@ -21,6 +21,7 @@ import { createIncidentManager, fetchPrometheusAlerts } from './incidents.js';
 import { correlateIncident, recentChanges, previewRollback, rollback } from './changes.js';
 import { suggestFix } from './suggest-fix.js';
 import { createModelClient } from './model/index.js';
+import { createReliability } from './reliability.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,8 +30,12 @@ const PORT = Number(process.env.KIRA_API_PORT) || 7777;
 // ONE investigation at a time - automatic or manual. A 7B model on one GPU/CPU
 // runs them serially anyway; queueing here keeps two from thrashing Ollama.
 let queue = Promise.resolve();
+let queued = 0; // investigations + model jobs waiting or running
 function runExclusive(fn) {
-  const run = queue.then(fn, fn);
+  queued++;
+  const run = queue.then(fn, fn).finally(() => {
+    queued--;
+  });
   queue = run.catch(() => {});
   return run;
 }
@@ -38,12 +43,17 @@ function runExclusive(fn) {
 // Automatic detection: poll Prometheus alerts, open incidents, auto-investigate.
 // KIRA_AUTO_DETECT=0 turns it off; KIRA_AUTO_INVESTIGATE=0 detects without investigating.
 const HERE = dirname(fileURLToPath(import.meta.url));
+const HISTORY_FILE = join(HERE, '..', 'incidents', 'history.json');
+// Error budgets, automatic postmortems, scoreboard (src/reliability.js) - around
+// Kira, not inside her diagnosis.
+const reliability = createReliability({ runExclusive, isModelIdle: () => queued === 0, historyFile: HISTORY_FILE });
 const incidents = createIncidentManager({
   fetchAlerts: () => fetchPrometheusAlerts(config.prometheusUrl),
   runInvestigation: (question) => runExclusive(() => investigate(question, { verbose: false })),
   correlate: correlateIncident,
   autoInvestigate: process.env.KIRA_AUTO_INVESTIGATE !== '0',
-  historyFile: join(HERE, '..', 'incidents', 'history.json'),
+  historyFile: HISTORY_FILE,
+  onResolved: (inc) => reliability.onResolved(inc).catch((e) => console.error(`postmortem ${inc.id} failed: ${e.message}`)),
 });
 if (process.env.KIRA_AUTO_DETECT !== '0') incidents.start(Number(process.env.KIRA_DETECT_POLL_MS) || 15000);
 
@@ -315,6 +325,7 @@ app.post('/api/kira/investigate', (req, res) => {
 });
 
 app.get('/api/healthz', (req, res) => res.json({ ok: true }));
+reliability.routes(app);
 
 /** Automatic incidents: the open one, recent history, and the detector's state. */
 app.get('/api/incidents', (req, res) => res.json(incidents.snapshot()));

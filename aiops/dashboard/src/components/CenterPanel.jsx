@@ -2,6 +2,7 @@ import Sparkline from './Sparkline.jsx';
 import Pipeline from './Pipeline.jsx';
 import IncidentHistory from './IncidentHistory.jsx';
 import { IncidentCard, AutoIncidentHistory } from './IncidentCard.jsx';
+import { ErrorBudgets, Postmortems, Scoreboard } from './Reliability.jsx';
 
 const STATUS_LABEL = { ok: 'healthy', warn: 'elevated', crit: 'degraded' };
 
@@ -253,6 +254,21 @@ export default function CenterPanel({ svc, system, detail, history, pipelineStag
       <div className="panel-box">
         <h3>Pipeline</h3>
         <Pipeline activeStage={pipelineStage} />
+      </div>
+
+      <div className="panel-box">
+        <h3>Error budgets (SLOs)</h3>
+        <ErrorBudgets />
+      </div>
+
+      <div className="panel-box">
+        <h3>Postmortems</h3>
+        <Postmortems />
+      </div>
+
+      <div className="panel-box">
+        <h3>Reliability scoreboard</h3>
+        <Scoreboard />
       </div>
 
       <div className="panel-box">

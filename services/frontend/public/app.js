@@ -618,7 +618,10 @@ async function loadAlsoBought(p) {
   fallback.filter((q) => q.category === p.category).forEach((q) => add(q.id));
   fallback.forEach((q) => add(q.id));
   products.filter((q) => q.category === p.category).sort((a, b) => b.rating - a.rating).forEach((q) => add(q.id));
-  $('alsoTitle').textContent = together ? 'Customers also bought' : `Popular in ${catLabel(p.category)}`;
+  // The heading says only what is true of the list shown.
+  $('alsoTitle').textContent = together
+    ? 'Customers also bought'
+    : picked.every((q) => q.category === p.category) ? `Popular in ${catLabel(p.category)}` : 'You might also like';
   grid.innerHTML = picked.map(miniCard).join('');
   $('alsoSection').hidden = picked.length === 0;
 }

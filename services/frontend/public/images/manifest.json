@@ -1,10 +1,193 @@
 {
  "version": 1,
- "generated_at": "2026-11-30T20:15:22.545Z",
+ "generated_at": "2026-12-01T22:47:05.980Z",
  "widths": [
   320,
   640,
   960
  ],
- "images": {}
+ "images": {
+  "candle": {
+   "widths": [
+    320,
+    640,
+    960
+   ],
+   "lqip": "data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAACwAQCdASoQABAAA4BaJYgCdAEO+6AAAP6vbY63SI/0dBElvizyF02F3dk50h18xxUlvWmNNSr1eVwAAAA=",
+   "gallery": [
+    {
+     "name": "candle",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    }
+   ]
+  },
+  "notebook": {
+   "widths": [
+    320,
+    640,
+    960
+   ],
+   "lqip": "data:image/webp;base64,UklGRloAAABXRUJQVlA4IE4AAADQAQCdASoQABAAA4BaJagCdADAL5UHQAD+a+woTVbua9TrAMkka0XuobwspAgUwleiyyGgJJzlej/TlX35zTTpRyx6eRa1MNRHMIhuAAA=",
+   "gallery": [
+    {
+     "name": "notebook",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    },
+    {
+     "name": "notebook-2",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    }
+   ]
+  },
+  "peacoat": {
+   "widths": [
+    320,
+    640,
+    960
+   ],
+   "lqip": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAADQAQCdASoQABAAA4BaJaQAAwr8pJ59cAD+9xyuRpvk3FojrOBuzKrXoJuoXTdraHPNOUHYYbntFp5/VaVnGCQU7KAAAA==",
+   "gallery": [
+    {
+     "name": "peacoat",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    },
+    {
+     "name": "peacoat-2",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    }
+   ]
+  },
+  "pen": {
+   "widths": [
+    320,
+    640,
+    960
+   ],
+   "lqip": "data:image/webp;base64,UklGRlAAAABXRUJQVlA4IEQAAAAQAgCdASoQABAAA4BaJQBOgCHZtKKn60EAAP66dSy8lzoel0sjve5R69SH6OOrMQT+1Rq/rR1nI4XSfJ0u8oq56GIAAA==",
+   "gallery": [
+    {
+     "name": "pen",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    }
+   ]
+  },
+  "shirt": {
+   "widths": [
+    320,
+    640,
+    960
+   ],
+   "lqip": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAADwAQCdASoQABAAA4BaJZwCdAEf+XXwwwAA/tSbrmKxuWY+VgbORnwA",
+   "gallery": [
+    {
+     "name": "shirt",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    },
+    {
+     "name": "shirt-2",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    },
+    {
+     "name": "shirt-3",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    }
+   ]
+  },
+  "sneakers": {
+   "widths": [
+    320,
+    640,
+    960
+   ],
+   "lqip": "data:image/webp;base64,UklGRj4AAABXRUJQVlA4IDIAAACwAQCdASoQABAAA4BaJaQAAlexY5agAN5j9VCcja7po9HMDx3dZYJ2xmALQSvJeQAAAA==",
+   "gallery": [
+    {
+     "name": "sneakers",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    }
+   ]
+  },
+  "socks": {
+   "widths": [
+    320,
+    640,
+    960
+   ],
+   "lqip": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAACwAQCdASoQABAAA4BaJZgCdAEVyZYAAP7fDla03ZF33Zh9106J7ZrmtL8wznLambW19PRzAR/Ycl+woG6TPkAA",
+   "gallery": [
+    {
+     "name": "socks",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    },
+    {
+     "name": "socks-2",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    },
+    {
+     "name": "socks-3",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    },
+    {
+     "name": "socks-4",
+     "widths": [
+      320,
+      640,
+      960
+     ]
+    }
+   ]
+  }
+ }
 }

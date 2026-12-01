@@ -5,3 +5,10 @@ node_modules/
 *.tfstate
 *.tfstate.*
 .DS_Store
+
+# Raw product photos: large originals, re-downloadable from docs/images/CREDITS.md.
+# Only the processed public/images/photos/ + manifest.json are committed.
+services/frontend/assets/raw/*.jpg
+services/frontend/assets/raw/*.jpeg
+services/frontend/assets/raw/*.png
+services/frontend/assets/raw/*.webp

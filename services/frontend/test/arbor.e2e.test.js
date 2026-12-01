@@ -90,7 +90,7 @@ describe('catalogue', () => {
     await page.click('#qvVisual');
     assert.equal(await page.getAttribute('#qvVisual', 'aria-pressed'), 'true');
     await page.waitForFunction(() => document.querySelectorAll('#alsoGrid .mini-card[data-open]').length > 0);
-    assert.match(await page.textContent('#alsoTitle'), /Customers also bought|Popular in/);
+    assert.match(await page.textContent('#alsoTitle'), /Customers also bought|Popular in|You might also like/);
 
     const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/api/users/me/wishlist/'));
     await page.click('#qvWish');

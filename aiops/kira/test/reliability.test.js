@@ -99,6 +99,16 @@ test('facts: timeline, TTD/TTDiag/TTR, fix commit, Kira sections, severity from 
   assert.match(f.sections.prevention, /Validate DB host/);
   assert.equal(f.severity.level, 'SEV-2');
   assert.equal(pm.fileNameFor(f), '2026-12-02-INC-0042-orders-bad-config.md');
+  // Origin first (correlation match), collateral after; alerts grouped, no repeats.
+  const g = pm.postmortemFacts({ incident: { ...INCIDENT, services: ['gateway', 'orders'], change_correlation: { ...INCIDENT.change_correlation, matched_service: 'orders' }, alerts: [{ alertname: 'AiopsHigh5xxRate', service: 'gateway' }, { alertname: 'AiopsHigh5xxRate', service: 'frontend' }, { alertname: 'AiopsPodNotReady', service: 'orders' }] }, changes: CHANGES });
+  assert.deepEqual(g.services, ['orders', 'gateway']);
+  // No correlation match: Kira's root cause decides (INC-0015 had gateway first and matched_service null).
+  const h = pm.postmortemFacts({ incident: { ...INCIDENT, services: ['gateway', 'frontend', 'orders'], change_correlation: { likely: { ...INCIDENT.change_correlation.likely, deployments: [] }, matched_service: null } }, changes: CHANGES });
+  assert.equal(h.origin, 'orders');
+  const k = pm.postmortemFacts({ incident: { ...INCIDENT, answer: 'x', services: ['gateway', 'orders'], change_correlation: { likely: { ...INCIDENT.change_correlation.likely, deployments: ['orders'] }, matched_service: null } }, changes: CHANGES });
+  assert.equal(k.origin, 'orders', 'then the service the change deployed');
+  assert.deepEqual(g.alerts, ['AiopsHigh5xxRate (gateway, frontend)', 'AiopsPodNotReady (orders)']);
+  assert.match(pm.buildMarkdown(g, { summary: 'x', summarySource: 'fallback' }), /^# Postmortem INC-0042 — orders bad-config \(also affected: gateway\)/);
 });
 
 test('markdown: every required section, linked commits, quotes Kira, says how the summary was made', () => {

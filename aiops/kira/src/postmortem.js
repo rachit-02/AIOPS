@@ -58,12 +58,22 @@ export function postmortemFacts({ incident, changes = [], budget = {} }) {
   const fix = findFix(changes, firstSymptom);
   const recovered = ms(incident.cleared_at) || ms(incident.resolved_at);
   const sections = answerSections(incident.answer);
-  const services = incident.services ?? [];
+  // Origin first, the rest are collateral. In order of trust: the service Kira's
+  // root cause names, the service the triggering change deployed, the
+  // correlation's match, the first alerting service.
+  const known = new Set(incident.services ?? []);
+  const named = [...String(sections.root ?? '').matchAll(/`([a-z][a-z-]*)`/g)].map((m) => m[1]).find((n) => known.has(n));
+  const deployed = (incident.change_correlation?.likely?.deployments ?? []).find((d) => known.has(d));
+  const origin = named ?? deployed ?? incident.change_correlation?.matched_service ?? (incident.services ?? [])[0] ?? null;
+  const services = [...new Set([origin, ...(incident.services ?? [])].filter(Boolean))];
+  const byAlert = {};
+  for (const a of incident.alerts ?? []) (byAlert[a.alertname] ??= new Set()).add(a.service ?? '?');
   return {
     id: incident.id,
+    origin,
     services,
     category: sections.category ?? incident.categories?.[0] ?? 'unknown',
-    alerts: (incident.alerts ?? []).map((a) => a.alertname),
+    alerts: Object.entries(byAlert).map(([n, svcs]) => `${n} (${[...svcs].join(', ')})`),
     cause,
     fix,
     sections,
@@ -144,7 +154,7 @@ export function buildMarkdown(f, { summary, summarySource, repoUrl = null, objec
     f.cause ? `The change ${f.cause.short} reached the cluster without a check that would have caught it before customers did.` : null,
   ].filter(Boolean);
   return [
-    `# Postmortem ${f.id} — ${f.services.join(', ') || 'unknown'} ${f.category}`,
+    `# Postmortem ${f.id} — ${f.origin ?? 'unknown'} ${f.category}${f.services.length > 1 ? ` (also affected: ${f.services.slice(1).join(', ')})` : ''}`,
     '',
     `**Severity:** ${f.severity.level} (${f.severity.why}) · **Status:** resolved · **Generated:** ${generatedAt.slice(0, 19).replace('T', ' ')} UTC by Kira's server (blameless, from recorded data)`,
     '',
@@ -211,7 +221,7 @@ export function buildMarkdown(f, { summary, summarySource, repoUrl = null, objec
 /** "2026-12-02-INC-0009-orders-bad-config.md" */
 export function fileNameFor(f) {
   const day = (f.times.detected ?? new Date().toISOString()).slice(0, 10);
-  const slug = `${f.services.join('-') || 'unknown'}-${f.category}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+  const slug = `${f.origin ?? 'unknown'}-${f.category}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
   return `${day}-${f.id}-${slug}.md`;
 }
 
@@ -252,7 +262,7 @@ export async function generatePostmortem(incident, deps) {
   await deps.writeFile(file, markdown);
   let committed = null;
   try {
-    committed = await deps.commit(file, `docs(postmortem): ${f.id} ${f.services.join(',') || 'unknown'} ${f.category}`);
+    committed = await deps.commit(file, `docs(postmortem): ${f.id} ${f.origin ?? 'unknown'} ${f.category}`);
   } catch (e) {
     committed = { error: String(e.message).slice(0, 200) };
   }

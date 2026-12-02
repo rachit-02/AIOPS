@@ -1,0 +1,6 @@
+{
+  "_comment": "The accuracy the dashboard scoreboard shows. Pool ONLY runs of identical Kira diagnosis code (see README.md, 'v3 ... a REPEAT of v2'). Read by aiops/kira/src/reliability.js.",
+  "label": "v2 + v3 pooled",
+  "note": "same Kira diagnosis code; v3 is a repeat measurement of v2",
+  "files": ["kira-eval-v2-2026-11-30-1714.csv", "kira-eval-v3-2026-12-02-1812.csv"]
+}

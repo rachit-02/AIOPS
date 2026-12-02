@@ -146,7 +146,7 @@ export function Scoreboard() {
         {kpi('mean time to detect', dur(data.mttd_s), 'symptom → incident')}
         {kpi('mean time to diagnose', dur(data.mttdiag_s), 'incident → Kira')}
         {kpi('mean time to recover', dur(data.mttr_s), 'symptom → cleared')}
-        {ev && kpi(`Kira accuracy (${ev.label} eval)`, `${ev.accuracy}%`, `${ev.correct}/${ev.runs} runs`)}
+        {ev && kpi(`Kira accuracy (${ev.label})`, `${ev.correct}/${ev.runs} · ${ev.accuracy}%`, ev.ci95 ? `95% CI ${ev.ci95[0]}–${ev.ci95[1]}%` : null)}
       </div>
       <table className="mono mt-[8px]" style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
         <caption className="sr-only">Incidents per service</caption>
@@ -161,7 +161,7 @@ export function Scoreboard() {
       </table>
       {ev && (
         <p className="mono" style={{ fontSize: 11, color: 'var(--text-faint)', margin: '6px 0 0' }}>
-          Accuracy from docs/evaluation/{ev.file} (4 automatic checks per run; see docs/evaluation/README.md for intervals and caveats).
+          Accuracy: {ev.parts.map((p) => `${p.label} ${p.correct}/${p.runs}`).join(' + ')}{ev.note ? ` (${ev.note})` : ''} · 4 automatic checks per run · docs/evaluation/README.md has the caveats.
         </p>
       )}
     </div>

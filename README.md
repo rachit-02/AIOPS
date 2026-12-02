@@ -112,10 +112,14 @@ checks (origin, category, evidence, blast radius).
 |---|---|---|
 | v1 (qwen2.5:7b), as scored at the time | 19/35 (54%) | [kira-eval-2026-11-27-2054.md](docs/evaluation/kira-eval-2026-11-27-2054.md) |
 | v1, re-scored after a scorer fix (same answers) | **26/35 (74%)** | [kira-eval-2026-11-27-2054-rescored.md](docs/evaluation/kira-eval-2026-11-27-2054-rescored.md) |
-| v2 (baseline latency, category consistency, evidence-based blast radius, model retry) | **33/35 (94%)** | [kira-eval-v2-2026-11-30-1714.md](docs/evaluation/kira-eval-v2-2026-11-30-1714.md) |
+| v2 (baseline latency, category consistency, evidence-based blast radius, model retry) | 33/35 (94%) | [kira-eval-v2-2026-11-30-1714.md](docs/evaluation/kira-eval-v2-2026-11-30-1714.md) |
+| v3 = a **repeat** of v2 (identical diagnosis code; the storefront around it changed) | 34/35 (97%) | [kira-eval-v3-2026-12-02-1812.md](docs/evaluation/kira-eval-v3-2026-12-02-1812.md) |
+| **v2 + v3 pooled — the headline** | **67/70 (95.7%), 95% CI 88.1–98.5%** | [docs/evaluation/README.md](docs/evaluation/README.md#v3-2026-12-02-a-repeat-of-v2-not-an-improvement) |
 
-95% Wilson intervals: v1 58–86%, v2 81–98% — they overlap, so the gain is
-consistent with the fixes but not statistically conclusive at n = 5 per
+v3 is not an improvement on v2 — Kira's code did not change between them, so
+the two are pooled. F2 (3/5 then 5/5) and F6 (5/5 then 4/5) moved by run-to-run
+variation. v1 → v2: 95% Wilson intervals 58–86% vs 81–98% overlap, so that gain
+is consistent with the fixes but not statistically conclusive at n = 5 per
 scenario; the fixes were also designed after seeing v1's failures. Full
 caveats: [docs/evaluation/README.md](docs/evaluation/README.md#v1-vs-v2-2026-11-30).
 The scorer fix is documented in

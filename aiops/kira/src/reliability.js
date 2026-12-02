@@ -70,11 +70,46 @@ export function evalAccuracy(name, csvText) {
   return { file: name, label: /kira-eval-(v\d+)/.exec(name)?.[1] ?? 'v1', runs, correct, accuracy: runs ? Math.round((100 * correct) / runs) : null };
 }
 
+/** 95% Wilson score interval for k successes in n, as [low, high] fractions. */
+export function wilson(k, n, z = 1.96) {
+  if (!n) return [null, null];
+  const p = k / n;
+  const d = 1 + (z * z) / n;
+  const c = (p + (z * z) / (2 * n)) / d;
+  const h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+
+/** Several runs of the SAME Kira code pooled into one figure (with its interval). */
+export function pooledAccuracy(label, parts, note = null) {
+  const runs = parts.reduce((n, p) => n + p.runs, 0);
+  const correct = parts.reduce((n, p) => n + p.correct, 0);
+  const [lo, hi] = wilson(correct, runs);
+  return {
+    label, note, runs, correct,
+    accuracy: runs ? Math.round((1000 * correct) / runs) / 10 : null,
+    ci95: lo === null ? null : [Math.round(lo * 1000) / 10, Math.round(hi * 1000) / 10],
+    files: parts.map((p) => p.file),
+    parts: parts.map((p) => ({ label: p.label, correct: p.correct, runs: p.runs })),
+  };
+}
+
+/**
+ * The headline accuracy: docs/evaluation/headline.json names which runs to
+ * pool (only runs of identical diagnosis code); without it, the newest run.
+ */
 export function latestEval(dir = join(REPO_ROOT, 'docs', 'evaluation')) {
+  const read = (f) => evalAccuracy(f, readFileSync(join(dir, f), 'utf8'));
+  const headline = join(dir, 'headline.json');
+  if (existsSync(headline)) {
+    const h = JSON.parse(readFileSync(headline, 'utf8'));
+    return pooledAccuracy(h.label, h.files.map(read), h.note ?? null);
+  }
   const files = readdirSync(dir).filter((f) => /^kira-eval-v\d+-\d{4}-\d{2}-\d{2}-\d{4}\.csv$/.test(f))
     .sort((a, b) => Number(/v(\d+)/.exec(b)[1]) - Number(/v(\d+)/.exec(a)[1]) || b.localeCompare(a));
   if (!files.length) return null;
-  return evalAccuracy(files[0], readFileSync(join(dir, files[0]), 'utf8'));
+  const one = read(files[0]);
+  return pooledAccuracy(one.label, [one]);
 }
 
 export function createReliability({ runExclusive, isModelIdle, historyFile }) {

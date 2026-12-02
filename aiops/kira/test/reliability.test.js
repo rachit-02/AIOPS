@@ -9,7 +9,7 @@ const slo = await import('../src/slo.js');
 const pm = await import('../src/postmortem.js');
 const { createIncidentManager } = await import('../src/incidents.js');
 const { withRepoLock } = await import('../src/faults.js');
-const { scoreboardFrom, evalAccuracy } = await import('../src/reliability.js');
+const { scoreboardFrom, evalAccuracy, latestEval, wilson } = await import('../src/reliability.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -186,4 +186,15 @@ test('the real v2 CSV gives the published 33/35 (94%)', () => {
   const name = 'kira-eval-v2-2026-11-30-1714.csv';
   const r = evalAccuracy(name, readFileSync(join(ROOT, 'docs', 'evaluation', name), 'utf8'));
   assert.equal(`${r.correct}/${r.runs} ${r.accuracy}%`, '33/35 94%');
+});
+
+test('headline accuracy: v2 + v3 pooled (identical diagnosis code) = 67/70, 95.7%, Wilson 88.1-98.5%', () => {
+  const h = latestEval(join(ROOT, 'docs', 'evaluation'));
+  assert.equal(`${h.correct}/${h.runs}`, '67/70');
+  assert.equal(h.accuracy, 95.7);
+  assert.deepEqual(h.ci95, [88.1, 98.5]);
+  assert.deepEqual(h.parts.map((p) => `${p.label} ${p.correct}/${p.runs}`), ['v2 33/35', 'v3 34/35']);
+  const [lo, hi] = wilson(33, 35);
+  assert.equal((lo * 100).toFixed(1), '81.4');
+  assert.equal((hi * 100).toFixed(1), '98.4');
 });

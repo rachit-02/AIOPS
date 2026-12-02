@@ -199,6 +199,51 @@ extra model round (consistency re-check / retry), not measured separately.
 - Same model (`qwen2.5:7b`, local), same machine; the seeded faults are known
   to the author.
 
+## v3 (2026-12-02): a REPEAT of v2, not an improvement
+
+[`kira-eval-v3-2026-12-02-1812.md`](kira-eval-v3-2026-12-02-1812.md) / `.csv`:
+**34/35**. Read this before quoting it:
+
+- **Kira's diagnosis code is identical between v2 and v3.** v2 ran at commit
+  `4fd093e`, v3 at `085296b`; `git diff 4fd093e 085296b` is empty for every
+  file on the diagnosis path - `agent.js`, `tools/` (fetch_metrics,
+  fetch_logs, fetch_health), `consistency.js` (guards), `model/`, `config.js`,
+  `trace.js`, the incident question - and for the harness and scorer
+  (`scripts/eval-kira`). What changed in between sits around her (dashboard
+  labels, postmortems, SLOs, "draft a fix", the repo lock) and is never called
+  by `POST /api/kira/investigate`.
+- **What did change is the system under test**: the Arbor+ storefront (new
+  routes, a fulfilment worker, a status endpoint) and hardened images. So v3 is
+  the same Kira measured again on a slightly different shop.
+- **Therefore v3 is a second sample of v2, and the honest figure is the two
+  pooled**: 3 points higher in v3 is not evidence that anything got better.
+
+**v2 + v3 combined: 67/70 = 95.7%, 95% Wilson interval 88.1–98.5%**
+(v2 alone 33/35, 81.4–98.4%; v3 alone 34/35, 85.5–99.5%).
+
+| Scenario | v2 | v3 | Combined | 95% Wilson (combined) | Mean time to diagnosis v2 / v3 |
+|---|---|---|---|---|---|
+| HEALTHY | 5/5 | 5/5 | 10/10 | 72–100% | 74 / 77 s |
+| F1 order code bug | 5/5 | 5/5 | 10/10 | 72–100% | 80 / 81 s |
+| F2 product latency | 3/5 | 5/5 | 8/10 | 49–94% | 105 / 140 s |
+| F3 user crash loop | 5/5 | 5/5 | 10/10 | 72–100% | 102 / 96 s |
+| F4 auth OOM | 5/5 | 5/5 | 10/10 | 72–100% | 59 / 89 s |
+| F5 orders bad config | 5/5 | 5/5 | 10/10 | 72–100% | 73 / 84 s |
+| F6 gateway bad deploy | 5/5 | 4/5 | 9/10 | 60–98% | 72 / 84 s |
+| **Overall** | **33/35** | **34/35** | **67/70 (95.7%)** | **88.1–98.5%** | |
+
+- **F2 (3/5, then 5/5) and F6 (5/5, then 4/5) are run-to-run variation**, not
+  a fix and a regression: same code, same model at temperature 0, but the
+  telemetry differs between runs. v3's one miss is F6 run 1 - right origin and
+  category, but it added `order` to the blast radius.
+- F2 remains the weakest scenario (8/10): latency without errors is the
+  hardest signal for a 7B model to attribute.
+- Mean time to diagnosis was higher in v3 for F2 and F4 (+35 s, +30 s). Not
+  investigated; plausibly load from the larger system, not a change in Kira.
+- n is still small: per scenario the combined intervals are wide (a 10/10
+  scenario is 72–100%). The fixes in v2 were designed after seeing v1's
+  failures, and the seeded faults are known to the author.
+
 ## Sanity check after the Arbor+ merge (2026-12-01)
 
 Not an evaluation (1–2 runs per fault) — a check that the storefront changes
